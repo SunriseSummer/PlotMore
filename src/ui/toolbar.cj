@@ -1,8 +1,8 @@
 package plot.ui
 
 import std.collection.ArrayList
-import sdl.{Color, MouseButton, Pen, Rect, Size, UiEvent}
-import plot.canvas.{Canvas, HAlign, VAlign}
+import sdl.{Color, MouseButton, Pen, Point, Rect, Size, UiEvent}
+import plot.canvas.{Canvas, HAlign, TextOptions, VAlign}
 import plot.core.{Colors, Theme}
 
 /** Toolbar geometry, in logical pixels. */
@@ -92,13 +92,14 @@ public class Toolbar <: Component {
         dock = placement
     }
 
+    /** Returns the toolbar's currently configured docking edge. */
     public override func placement(): Placement {
         dock
     }
 
     public func measure(canvas: Canvas, theme: Theme): Size {
-        let _ = canvas
-        let _ = theme
+        let _ = canvas // cjcheck-ignore: ignore-result # measurement depends only on fixed toolbar geometry.
+        let _ = theme // cjcheck-ignore: ignore-result # the current toolbar metrics are deliberately theme-independent.
         if (buttons.isEmpty()) {
             return Size.zero()
         }
@@ -130,6 +131,7 @@ public class Toolbar <: Component {
         drawTooltip(canvas, rect, theme)
     }
 
+    /** Updates hover/press state and consumes pointer events that target an enabled button. */
     public override func handle(event: UiEvent): EventResponse {
         if (!visible || buttons.isEmpty()) {
             return EventResponse.ignored()
@@ -242,8 +244,8 @@ public class Toolbar <: Component {
         x = clampF(x, rect.x - width * 0.5, rect.right() + width * 0.5 - width)
         let frame = Rect(x, y, width, height)
         canvas.fillRoundedRect(frame, 5.0, tooltipSurface(theme))
-        canvas.textAnchored(button.tooltip, frame.centerX(), frame.centerY(), tooltipText(theme),
-            size: theme.annotationSize, hAlign: HAlign.Center, vAlign: VAlign.Middle)
+        canvas.textAnchored(button.tooltip, Point(frame.centerX(), frame.centerY()), tooltipText(theme),
+            options: TextOptions(size: theme.annotationSize, hAlign: HAlign.Center, vAlign: VAlign.Middle))
     }
 
     private func isBottomDocked(): Bool {

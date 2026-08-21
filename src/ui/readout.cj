@@ -1,8 +1,8 @@
 package plot.ui
 
-import sdl.{Pen, Rect, Size, UiEvent}
+import sdl.{Pen, Point, Rect, Size, UiEvent}
 import plot.axes.Axes
-import plot.canvas.{Canvas, HAlign, MarkerStyle, VAlign}
+import plot.canvas.{Canvas, HAlign, MarkerStyle, TextOptions, VAlign}
 import plot.core.{Colors, NumberFormat, Theme}
 import plot.series.HitResult
 
@@ -10,6 +10,15 @@ import plot.series.HitResult
 const READOUT_PADDING: Float32 = 8.0
 const READOUT_GAP: Float32 = 12.0
 const HIT_RADIUS: Float32 = 28.0
+const CROSSHAIR_ALPHA: Float64 = 0.45
+const HIGHLIGHT_MARKER_SIZE: Float32 = 5.0
+const HIGHLIGHT_ALPHA: Float64 = 0.28
+const HIGHLIGHT_RING_SIZE: Float32 = 4.5
+const HIGHLIGHT_RING_WIDTH: Float32 = 1.8
+const CHIP_SWATCH_SIZE: Float32 = 7.0
+const CHIP_SWATCH_GAP: Float32 = 6.0
+const CHIP_RADIUS: Float32 = 5.0
+const STATUS_BACKGROUND_ALPHA: Float64 = 0.9
 
 /**
  * The hover inspector: a crosshair through the cursor, a highlight on the nearest data point, and a
@@ -64,7 +73,7 @@ public class HoverReadout {
         }
         let area = axes.dataArea()
         if (showCrosshair) {
-            let pen = Pen(width: 1.0, color: Colors.fade(theme.accent, 0.45))
+            let pen = Pen(width: 1.0, color: Colors.fade(theme.accent, CROSSHAIR_ALPHA))
             canvas.line(area.x, cursorY, area.right(), cursorY, pen)
             canvas.line(cursorX, area.y, cursorX, area.bottom(), pen)
         }
@@ -73,9 +82,10 @@ public class HoverReadout {
             case _ => return
         }
         if (showHighlight) {
-            canvas.marker(MarkerStyle.Circle, hit.pixelX, hit.pixelY, 5.0, Colors.fade(hit.color, 0.28))
-            canvas.marker(MarkerStyle.Ring, hit.pixelX, hit.pixelY, 4.5, hit.color,
-                edge: Some(Pen(width: 1.8, color: hit.color)))
+            let hitPoint = Point(hit.pixelX, hit.pixelY)
+            canvas.marker(MarkerStyle.Circle, hitPoint, HIGHLIGHT_MARKER_SIZE, Colors.fade(hit.color, HIGHLIGHT_ALPHA))
+            canvas.marker(MarkerStyle.Ring, hitPoint, HIGHLIGHT_RING_SIZE, hit.color,
+                edge: Some(Pen(width: HIGHLIGHT_RING_WIDTH, color: hit.color)))
         }
         if (showChip) {
             drawChip(canvas, area, hit, theme)
@@ -90,8 +100,8 @@ public class HoverReadout {
         }
         let textWidth = canvas.textWidth(text, size: theme.annotationSize)
         let textHeight = canvas.textHeight(size: theme.annotationSize)
-        let swatch = 7.0f32
-        let width = textWidth + READOUT_PADDING * 2.0 + swatch + 6.0
+        let swatch = CHIP_SWATCH_SIZE
+        let width = textWidth + READOUT_PADDING * 2.0 + swatch + CHIP_SWATCH_GAP
         let height = textHeight + READOUT_PADDING
         // Place the chip clear of the point, then keep it inside the panel — a chip clipped at the
         // edge is exactly where the interesting data usually is.
@@ -106,10 +116,11 @@ public class HoverReadout {
         x = clampF(x, area.x, area.right() - width)
         y = clampF(y, area.y, area.bottom() - height)
         let frame = Rect(x, y, width, height)
-        canvas.fillRoundedRect(frame, 5.0, tooltipSurface(theme))
+        canvas.fillRoundedRect(frame, CHIP_RADIUS, tooltipSurface(theme))
         canvas.fillCircle(x + READOUT_PADDING + swatch / 2.0, frame.centerY(), swatch / 2.0, hit.color)
-        canvas.textAnchored(text, x + READOUT_PADDING + swatch + 6.0, frame.centerY(), tooltipText(theme),
-            size: theme.annotationSize, hAlign: HAlign.Left, vAlign: VAlign.Middle)
+        canvas.textAnchored(text, Point(x + READOUT_PADDING + swatch + CHIP_SWATCH_GAP, frame.centerY()),
+            tooltipText(theme),
+            options: TextOptions(size: theme.annotationSize, hAlign: HAlign.Left, vAlign: VAlign.Middle))
     }
 }
 
@@ -135,6 +146,7 @@ public class CursorStatus <: Component {
         this.dock = placement
     }
 
+    /** Returns the edge selected when this cursor status component was created. */
     public override func placement(): Placement {
         dock
     }
@@ -169,9 +181,9 @@ public class CursorStatus <: Component {
         if (text.isEmpty()) {
             return
         }
-        canvas.fillRoundedRect(rect, 5.0, Colors.fade(theme.surface, 0.9))
-        canvas.strokeRoundedRect(rect, 5.0, Pen(width: 1.0, color: theme.border))
-        canvas.textAnchored(text, rect.centerX(), rect.centerY(), theme.mutedText, size: theme.annotationSize,
-            hAlign: HAlign.Center, vAlign: VAlign.Middle)
+        canvas.fillRoundedRect(rect, CHIP_RADIUS, Colors.fade(theme.surface, STATUS_BACKGROUND_ALPHA))
+        canvas.strokeRoundedRect(rect, CHIP_RADIUS, Pen(width: 1.0, color: theme.border))
+        canvas.textAnchored(text, Point(rect.centerX(), rect.centerY()), theme.mutedText,
+            options: TextOptions(size: theme.annotationSize, hAlign: HAlign.Center, vAlign: VAlign.Middle))
     }
 }

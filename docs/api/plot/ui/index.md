@@ -6,7 +6,9 @@
 import plot.ui.{Toolbar, ToolButton, Placement}
 ```
 
-可选交互组件：[`Component`](Component.md) 抽象、工具栏、悬停读数、光标状态条与缩放/平移交互。组件全部可选——不加任何组件的 [`PlotWindow`](../PlotWindow.md) 就是一个静态查看器；`addStandardToolbar`、`enableHoverReadout` 等便捷方法在窗口上装配本包的现成组件，自定义组件则从 `Component` 派生后经 `addComponent` 停靠。注意：`Component.handle`、[`Interactions.handle`](Interactions.md#handle) 等事件入口以 `sdl` 的 `UiEvent` 为参数，该类型未经 `plot.core` 再导出——正常经由 `PlotWindow` 路由事件无需触及它，只有自行驱动事件循环时才需要直接依赖 `sdl`。
+本包提供工具栏、悬停读数、光标状态栏和缩放/平移交互。所有组件均可选；不添加组件时，[`PlotWindow`](../PlotWindow.md) 仅显示静态图形。可通过窗口的便捷方法安装内置组件，也可从 [`Component`](Component.md) 派生自定义组件并调用 `addComponent` 添加。
+
+`Component.handle` 和 [`Interactions.handle`](Interactions.md#handle) 等底层事件入口使用 `sdl.UiEvent`。该类型未由 `plot.core` 再导出；只有自行驱动事件循环时才需要直接依赖 `sdl`。
 
 ## 类型
 
@@ -25,7 +27,7 @@ import plot.ui.{Toolbar, ToolButton, Placement}
 
 | 类型 | 说明 |
 |---|---|
-| [`EventResponse`](EventResponse.md) | 组件事件处理的结果：告知窗口事件是否已被消费、画面是否需要重绘。 |
+| [`EventResponse`](EventResponse.md) | 组件事件处理结果：说明事件是否已消费、窗口是否需要重绘。 |
 
 **枚举**
 

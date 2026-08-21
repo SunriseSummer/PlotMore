@@ -6,7 +6,7 @@
 import plot.core.{Bounds, Colors, Theme, LinearScale}
 ```
 
-颜色、主题、调色板、色标、刻度、标度、投影与数值格式化，并再导出 sdl 的几何与颜色类型。本包是依赖图的最底层：不含任何图表类型，只提供其余各包共用的数值与视觉基础设施。区间（[`Bounds`](Bounds.md)）、标度（[`Scale`](Scale.md) 及其三个实现）、投影（[`Projection`](Projection.md)）与刻度（[`Ticks`](Ticks.md)）共同构成数据坐标到像素坐标的完整通路；[`Theme`](Theme.md)、[`Palette`](Palette.md)、[`Colormap`](Colormap.md) 与 [`Colors`](Colors.md) 承担图形的全部配色。
+本包提供范围、标度、投影、刻度、数值格式、主题和颜色等基础类型，不包含具体图表。数据坐标通过 [`Bounds`](Bounds.md)、[`Scale`](Scale.md)、[`Projection`](Projection.md) 和 [`Ticks`](Ticks.md) 映射为像素坐标；[`Theme`](Theme.md)、[`Palette`](Palette.md)、[`Colormap`](Colormap.md) 与 [`Colors`](Colors.md) 负责视觉样式和配色。
 
 ## 类型
 
@@ -31,7 +31,7 @@ import plot.core.{Bounds, Colors, Theme, LinearScale}
 |---|---|
 | [`Bounds`](Bounds.md) | 单轴上的闭区间 `[low, high]`——标度从中取值的数据范围。 |
 | [`Palette`](Palette.md) | 按系列序号索引的有序分类色集合。 |
-| [`Colormap`](Colormap.md) | 把 `0..1` 连续映射为颜色的色标，在锚点色停之间插值。 |
+| [`Colormap`](Colormap.md) | 将 `0..1` 连续映射为颜色的色图，在相邻色停之间插值。 |
 | [`Tick`](Tick.md) | 一个轴刻度：它在数据空间中的位置、标签文本，以及它是带标签与完整网格线的主刻度，还是裸的次级细分。 |
 
 ## 函数
@@ -43,7 +43,7 @@ import plot.core.{Bounds, Colors, Theme, LinearScale}
 
 ## 再导出
 
-以下 sdl 类型属于 `plot` 自身的公开接口（设置系列颜色、缩进矩形、为自定义标注构造画笔都要用到），因此在此再导出：使用方只需声明对 `plot` 的依赖，写 `import plot.core.Color` 即可，无需直接依赖 `sdl`。它们不是本文档的收录对象，语义以 `sdl` 模块为准。
+以下 `sdl` 类型是 `plot` 公开接口的一部分，因此由 `plot.core` 再导出。应用可直接写 `import plot.core.Color`，无需额外声明 `sdl` 依赖。这些类型的完整语义以 `sdl` 模块文档为准。
 
 | 符号 | 说明 |
 |---|---|
@@ -55,4 +55,4 @@ import plot.core.{Bounds, Colors, Theme, LinearScale}
 | `Size` | 宽高尺寸。 |
 | `FontStyle` | 字体样式（常规/加粗等）。 |
 | `Renderer` | sdl 渲染器；`Canvas` 构造所需，`Renderer.headless()` 支持无窗口测试。 |
-| `CuiException` | sdl 层在原生调用失败时抛出的异常；捕获 plot 错误的调用方也需要指名它。 |
+| `SdlException` | sdl 层在原生调用失败时抛出的异常；捕获 plot 错误的调用方也需要指名它。 |

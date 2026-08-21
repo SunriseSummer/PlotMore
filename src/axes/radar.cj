@@ -3,8 +3,9 @@ package plot.axes
 import std.collection.ArrayList
 import std.math.{cos, sin}
 import sdl.{Color, FontStyle, Pen, Point, Rect}
-import plot.canvas.{Canvas, HAlign, MarkerStyle, VAlign}
-import plot.core.{Bounds, Colors, NumberFormat, PlotException, Theme, Ticks, isFinite}
+import plot.canvas.{Canvas, HAlign, MarkerStyle, TextOptions, VAlign}
+import plot.core.{Bounds, Colors, NumberFormat, PlotException, Theme, Ticks, clampUnitF64, isFinite, maxF32, minF32}
+import plot.core.{requirePositiveF32, requirePositiveInt64, requireUnitInterval}
 import plot.series.LegendEntry
 
 /** Layout spacing for the radar panel, in logical pixels. */
@@ -14,6 +15,11 @@ const SPOKE_LABEL_GAP: Float32 = 12.0
 
 /** One radar trace: a value per spoke, plus its styling. */
 public class RadarTrace {
+    private var fillOpacityValue: Float64 = 0.2
+    private var lineWidthValue: Float32 = 2.0
+    private var markerValue: MarkerStyle = MarkerStyle.Circle
+    private var visibleValue: Bool = true
+
     /** The value on each spoke, in spoke order. */
     public let values: Array<Float64>
 
@@ -24,20 +30,62 @@ public class RadarTrace {
     public var color: ?Color = None
 
     /** Fill opacity of the enclosed polygon, `0..1`. Zero draws the outline only. */
-    public var fillOpacity: Float64 = 0.2
+    public mut prop fillOpacity: Float64 {
+        get() {
+            fillOpacityValue
+        }
+        set(value) {
+            fillOpacityValue = requireUnitInterval("Radar trace fillOpacity", value)
+        }
+    }
 
     /** Outline width in logical pixels. */
-    public var lineWidth: Float32 = 2.0
+    public mut prop lineWidth: Float32 {
+        get() {
+            lineWidthValue
+        }
+        set(value) {
+            lineWidthValue = requirePositiveF32("Radar trace lineWidth", value)
+        }
+    }
 
     /** The glyph at each vertex. */
-    public var marker: MarkerStyle = MarkerStyle.Circle
+    public mut prop marker: MarkerStyle {
+        get() {
+            markerValue
+        }
+        set(value) {
+            markerValue = value
+        }
+    }
 
     /** Whether this trace is drawn. */
-    public var visible: Bool = true
+    public mut prop visible: Bool {
+        get() {
+            visibleValue
+        }
+        set(value) {
+            visibleValue = value
+        }
+    }
 
     public init(values: Array<Float64>, label!: String = "") {
         this.values = values
         this.label = label
+    }
+}
+
+struct RadarGeometry {
+    let cx: Float32
+    let cy: Float32
+    let radius: Float32
+    let range: Bounds
+
+    init(cx: Float32, cy: Float32, radius: Float32, range: Bounds) {
+        this.cx = cx
+        this.cy = cy
+        this.radius = radius
+        this.range = range
     }
 }
 
@@ -57,12 +105,37 @@ public class RadarTrace {
 public class RadarAxes <: Panel {
     private let spokes: Array<String>
     private let traces = ArrayList<RadarTrace>()
+    private var valueRangeValue: ?Bounds = None
+    private var ringsValue: Int64 = 4
 
-    /** The radial range; `None` autoscales from zero to the largest value. */
-    public var valueRange: ?Bounds = None
+    /**
+     * The radial range; `None` autoscales from zero to the largest value.
+     * Throws `PlotException` for a negative, non-finite, or degenerate range.
+     */
+    public mut prop valueRange: ?Bounds {
+        get() {
+            valueRangeValue
+        }
+        /** Throws `PlotException` when a concrete range violates the radial-domain contract. */
+        set(value) {
+            if (let Some(bounds) <- value) {
+                if (!isFinite(bounds.low) || !isFinite(bounds.high) || bounds.low < 0.0 || bounds.span() <= 0.0) {
+                    throw PlotException("Radar valueRange must be finite, non-negative, and non-degenerate.")
+                }
+            }
+            valueRangeValue = value
+        }
+    }
 
     /** How many concentric rings mark the radial scale. */
-    public var rings: Int64 = 4
+    public mut prop rings: Int64 {
+        get() {
+            ringsValue
+        }
+        set(value) {
+            ringsValue = requirePositiveInt64("Radar rings", value)
+        }
+    }
 
     /** Draws the polygonal grid rings. Circular rings would misrepresent the polygon geometry. */
     public var showGrid: Bool = true
@@ -141,33 +214,35 @@ public class RadarAxes <: Panel {
         lastRect = rect
         var area = rect.inset(RADAR_PADDING)
         if (!title.isEmpty()) {
-            canvas.textAnchored(title, area.centerX(), area.y, theme.text, size: theme.titleSize, hAlign: HAlign.Center,
-                vAlign: VAlign.Top, style: FontStyle.regular.withBold())
+            canvas.textAnchored(title, Point(area.centerX(), area.y), theme.text,
+                options: TextOptions(size: theme.titleSize, hAlign: HAlign.Center, vAlign: VAlign.Top,
+                    style: FontStyle.regular.withBold()))
             let used = canvas.textHeight(size: theme.titleSize) + RADAR_TITLE_GAP
             area = Rect(area.x, area.y + used, area.w, area.h - used)
         }
         let entries = legendEntries(theme)
         let (legendW, legendH) = legend.measure(canvas, entries, theme)
         match (legend.position) {
-            case OutsideRight => area = Rect(area.x, area.y, maxOf(1.0, area.w - legendW - RADAR_PADDING), area.h)
-            case OutsideBottom => area = Rect(area.x, area.y, area.w, maxOf(1.0, area.h - legendH - RADAR_PADDING))
+            case OutsideRight => area = Rect(area.x, area.y, maxF32(1.0, area.w - legendW - RADAR_PADDING), area.h)
+            case OutsideBottom => area = Rect(area.x, area.y, area.w, maxF32(1.0, area.h - legendH - RADAR_PADDING))
             case _ => ()
         }
         // Spoke labels sit outside the outermost ring and need room for the widest of them.
         let labelMargin = widestSpokeLabel(canvas, theme) + SPOKE_LABEL_GAP
-        let radius = minOfF(area.w, area.h) / 2.0 - labelMargin
+        let radius = minF32(area.w, area.h) / 2.0 - labelMargin
         if (radius <= 4.0) {
             return
         }
         let cx = area.centerX()
         let cy = area.centerY()
         let range = resolvedRange()
-        drawGrid(canvas, cx, cy, radius, range, theme)
-        drawSpokeLabels(canvas, cx, cy, radius, theme)
+        let geometry = RadarGeometry(cx, cy, radius, range)
+        drawGrid(canvas, geometry, theme)
+        drawSpokeLabels(canvas, geometry, theme)
         for (i in 0..traces.size) {
-            drawTrace(canvas, cx, cy, radius, range, i, theme)
+            drawTrace(canvas, geometry, i, theme)
         }
-        drawLegend(canvas, rect, area, theme, entries)
+        drawRadarLegend(canvas, rect, area, theme, entries)
     }
 
     /** The legend entries, one per labelled trace. */
@@ -202,7 +277,7 @@ public class RadarAxes <: Panel {
         true
     }
 
-    private func drawGrid(canvas: Canvas, cx: Float32, cy: Float32, radius: Float32, range: Bounds, theme: Theme): Unit {
+    private func drawGrid(canvas: Canvas, geometry: RadarGeometry, theme: Theme): Unit {
         if (showGrid) {
             let ringCount = if (rings < 1) {
                 1
@@ -210,37 +285,38 @@ public class RadarAxes <: Panel {
                 rings
             }
             for (r in 1..=ringCount) {
-                let ringRadius = radius * Float32(r) / Float32(ringCount)
+                let ringRadius = geometry.radius * Float32(r) / Float32(ringCount)
                 // A polygonal ring, not a circle: the traces are polygons, and a circular
                 // reference would sit outside their vertices and misstate the values between spokes.
                 let ring = ArrayList<Point>()
                 for (s in 0..spokes.size) {
-                    ring.add(spokePoint(cx, cy, ringRadius, s))
+                    ring.add(spokePoint(geometry.cx, geometry.cy, ringRadius, s))
                 }
                 ring.add(ring[0])
                 canvas.polyline(ring, Pen(width: 1.0, color: theme.grid))
                 if (showRingLabels) {
-                    let value = range.low + range.span() * Float64(r) / Float64(ringCount)
-                    canvas.textAnchored(NumberFormat.compact(value), cx + 4.0, cy - ringRadius, theme.mutedText,
-                        size: theme.tickSize, hAlign: HAlign.Left, vAlign: VAlign.Middle)
+                    let value = geometry.range.low + geometry.range.span() * Float64(r) / Float64(ringCount)
+                    canvas.textAnchored(NumberFormat.compact(value), Point(geometry.cx + 4.0, geometry.cy - ringRadius),
+                        theme.mutedText,
+                        options: TextOptions(size: theme.tickSize, hAlign: HAlign.Left, vAlign: VAlign.Middle))
                 }
             }
         }
         if (showSpokes) {
             for (s in 0..spokes.size) {
-                let end = spokePoint(cx, cy, radius, s)
-                canvas.line(cx, cy, end.x, end.y, Pen(width: 1.0, color: theme.axis))
+                let end = spokePoint(geometry.cx, geometry.cy, geometry.radius, s)
+                canvas.line(geometry.cx, geometry.cy, end.x, end.y, Pen(width: 1.0, color: theme.axis))
             }
         }
     }
 
-    private func drawSpokeLabels(canvas: Canvas, cx: Float32, cy: Float32, radius: Float32, theme: Theme): Unit {
+    private func drawSpokeLabels(canvas: Canvas, geometry: RadarGeometry, theme: Theme): Unit {
         for (s in 0..spokes.size) {
             let angle = spokeAngle(s)
             let dx = Float32(sin(angle))
             let dy = Float32(-cos(angle))
-            let px = cx + dx * (radius + SPOKE_LABEL_GAP)
-            let py = cy + dy * (radius + SPOKE_LABEL_GAP)
+            let px = geometry.cx + dx * (geometry.radius + SPOKE_LABEL_GAP)
+            let py = geometry.cy + dy * (geometry.radius + SPOKE_LABEL_GAP)
             // Anchor away from the centre so labels never overlap the chart.
             let hAlign = if (dx > 0.15) {
                 HAlign.Left
@@ -256,12 +332,12 @@ public class RadarAxes <: Panel {
             } else {
                 VAlign.Middle
             }
-            canvas.textAnchored(spokes[s], px, py, theme.text, size: theme.legendSize, hAlign: hAlign, vAlign: vAlign)
+            canvas.textAnchored(spokes[s], Point(px, py), theme.text,
+                options: TextOptions(size: theme.legendSize, hAlign: hAlign, vAlign: vAlign))
         }
     }
 
-    private func drawTrace(canvas: Canvas, cx: Float32, cy: Float32, radius: Float32, range: Bounds, index: Int64,
-        theme: Theme): Unit {
+    private func drawTrace(canvas: Canvas, geometry: RadarGeometry, index: Int64, theme: Theme): Unit {
         let trace = traces[index]
         if (!trace.visible) {
             return
@@ -272,20 +348,20 @@ public class RadarAxes <: Panel {
             let value = if (isFinite(trace.values[s])) {
                 trace.values[s]
             } else {
-                range.low
+                geometry.range.low
             }
-            let t = if (range.span() > 0.0) {
-                (value - range.low) / range.span()
+            let t = if (geometry.range.span() > 0.0) {
+                (value - geometry.range.low) / geometry.range.span()
             } else {
                 0.0
             }
-            vertices.add(spokePoint(cx, cy, radius * Float32(clampUnitF(t)), s))
+            vertices.add(spokePoint(geometry.cx, geometry.cy, geometry.radius * Float32(clampUnitF64(t)), s))
         }
         if (trace.fillOpacity > 0.0) {
             // The polygon is star-shaped about the centre, so a fan fill from a centre-anchored
             // vertex list is exact — no general triangulation needed.
             let fan = ArrayList<Point>()
-            fan.add(Point(cx, cy))
+            fan.add(Point(geometry.cx, geometry.cy))
             for (vertex in vertices) {
                 fan.add(vertex)
             }
@@ -297,12 +373,12 @@ public class RadarAxes <: Panel {
         canvas.polyline(outline, Pen(width: trace.lineWidth, color: color))
         if (!trace.marker.isHidden()) {
             for (vertex in vertices) {
-                canvas.marker(trace.marker, vertex.x, vertex.y, theme.markerSize, color)
+                canvas.marker(trace.marker, vertex, theme.markerSize, color)
             }
         }
     }
 
-    private func drawLegend(canvas: Canvas, rect: Rect, area: Rect, theme: Theme, entries: Array<LegendEntry>): Unit {
+    private func drawRadarLegend(canvas: Canvas, rect: Rect, area: Rect, theme: Theme, entries: Array<LegendEntry>): Unit {
         if (legend.isHidden() || entries.size == 0) {
             return
         }

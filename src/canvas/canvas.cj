@@ -3,7 +3,7 @@ package plot.canvas
 import std.collection.{ArrayList, HashMap}
 import std.math.{cos, sin, sqrt}
 import sdl.{Color, FontStyle, Pen, Point, Rect, Renderer, Surface, Texture, TextureBlendMode}
-import plot.core.{Colormap, PlotException}
+import plot.core.{Colormap, PlotException, absF64, clampUnitF64, maxF32, minF32}
 
 /** Full circle in radians; arcs are sampled against this to pick a segment count. */
 const TAU: Float64 = 6.283185307179586
@@ -101,6 +101,11 @@ public class Canvas <: Resource {
         deviceless
     }
 
+    /* Number of fill textures currently owned by this canvas; kept internal for lifecycle tests. */
+    func cachedFillTextureCount(): Int64 {
+        solidCache.size + rampCache.size
+    }
+
     // --- fills -------------------------------------------------------------------------------
 
     /**
@@ -173,31 +178,26 @@ public class Canvas <: Resource {
      * where restroking would double the alpha along the rim into a visible dark outline.
      */
     public func fillWedge(
-        centerX: Float32,
-        centerY: Float32,
-        innerRadius: Float32,
-        outerRadius: Float32,
-        startAngle: Float64,
-        endAngle: Float64,
+        wedge: Wedge,
         color: Color,
         smoothEdge!: Bool = true
     ): Unit {
-        if (outerRadius <= 0.0 || deviceless) {
+        if (wedge.outerRadius <= 0.0 || deviceless) {
             return
         }
-        let inner = maxF(innerRadius, 0.0)
-        let segments = arcSegments(endAngle - startAngle, outerRadius)
+        let inner = nonNegativeRadius(wedge.innerRadius)
+        let segments = arcSegments(wedge.endAngle - wedge.startAngle, wedge.outerRadius)
         let points = ArrayList<Point>()
         let texPoints = ArrayList<Point>()
         let innerArc = ArrayList<Point>()
         let outerArc = ArrayList<Point>()
         for (i in 0..=segments) {
             let t = Float64(i) / Float64(segments)
-            let angle = startAngle + (endAngle - startAngle) * t
+            let angle = wedge.startAngle + (wedge.endAngle - wedge.startAngle) * t
             let dx = Float32(sin(angle))
             let dy = Float32(-cos(angle))
-            let innerPoint = Point(centerX + dx * inner, centerY + dy * inner)
-            let outerPoint = Point(centerX + dx * outerRadius, centerY + dy * outerRadius)
+            let innerPoint = Point(wedge.center.x + dx * inner, wedge.center.y + dy * inner)
+            let outerPoint = Point(wedge.center.x + dx * wedge.outerRadius, wedge.center.y + dy * wedge.outerRadius)
             points.add(innerPoint)
             points.add(outerPoint)
             texPoints.add(ORIGIN)
@@ -252,10 +252,7 @@ public class Canvas <: Resource {
         upper: ArrayList<Point>,
         lower: ArrayList<Point>,
         map: Colormap,
-        fromT!: Float64 = 0.0,
-        toT!: Float64 = 1.0,
-        upperAlpha!: Float32 = 1.0,
-        lowerAlpha!: Float32 = 1.0
+        options!: BandGradientOptions = BandGradientOptions()
     ): Unit {
         if (upper.size != lower.size) {
             throw PlotException(
@@ -270,14 +267,14 @@ public class Canvas <: Resource {
         let alphas = ArrayList<Float32>()
         let last = Float64(upper.size - 1)
         for (i in 0..upper.size) {
-            let t = fromT + (toT - fromT) * (Float64(i) / last)
-            let u = Float32(clampUnit(t) * Float64(RAMP_TEXTURE_WIDTH - 1)) + 0.5
+            let t = options.fromT + (options.toT - options.fromT) * (Float64(i) / last)
+            let u = Float32(clampUnitF64(t) * Float64(RAMP_TEXTURE_WIDTH - 1)) + 0.5
             points.add(upper[i])
             points.add(lower[i])
             texPoints.add(Point(u, 0.5))
             texPoints.add(Point(u, 0.5))
-            alphas.add(upperAlpha)
-            alphas.add(lowerAlpha)
+            alphas.add(options.upperAlpha)
+            alphas.add(options.lowerAlpha)
         }
         target.texturedStrip(texture, points, texPoints, alphas: alphas)
     }
@@ -296,13 +293,10 @@ public class Canvas <: Resource {
     public func fillPerCornerRect(
         rect: Rect,
         color: Color,
-        topLeft!: Float32,
-        topRight!: Float32,
-        bottomRight!: Float32,
-        bottomLeft!: Float32
+        radii: CornerRadii
     ): Unit {
-        target.fillPerCornerRoundedRect(rect, color, topLeft: topLeft, topRight: topRight, bottomRight: bottomRight,
-            bottomLeft: bottomLeft)
+        target.fillPerCornerRoundedRect(rect, color, topLeft: radii.topLeft, topRight: radii.topRight,
+            bottomRight: radii.bottomRight, bottomLeft: radii.bottomLeft)
     }
 
     /** A vertically or horizontally graded rectangle fill. */
@@ -342,7 +336,7 @@ public class Canvas <: Resource {
      * segment boundaries so the rhythm does not restart at every vertex.
      */
     public func dashedPolyline(points: ArrayList<Point>, pen: Pen, dash: Float32, gap: Float32): Unit {
-        if (points.size < 2 || dash <= 0.0 || gap <= 0.0) {
+        if (points.size < 2 || !hasUsableDashPattern(dash, gap)) {
             polyline(points, pen)
             return
         }
@@ -351,14 +345,11 @@ public class Canvas <: Resource {
         for (i in 0..points.size - 1) {
             let from = points[i]
             let to = points[i + 1]
-            let dx = to.x - from.x
-            let dy = to.y - from.y
-            let length = Float32(sqrt(Float64(dx * dx + dy * dy)))
-            if (length <= 0.0) {
-                continue
+            let direction = match (segmentDirection(from, to)) {
+                case Some(value) => value
+                case None => continue
             }
-            let ux = dx / length
-            let uy = dy / length
+            let (ux, uy, length) = direction
             var travelled: Float32 = 0.0
             while (travelled < length) {
                 // `phase` carries the pattern position across the vertex, so a polyline of many
@@ -369,7 +360,7 @@ public class Canvas <: Resource {
                 } else {
                     period - phase
                 }
-                let step = minF(remaining, length - travelled)
+                let step = minF32(remaining, length - travelled)
                 if (inDash) {
                     let sx = from.x + ux * travelled
                     let sy = from.y + uy * travelled
@@ -412,8 +403,7 @@ public class Canvas <: Resource {
 
     /** An arc outline, sampled densely enough to read as a curve at `radius`. */
     public func arc(
-        centerX: Float32,
-        centerY: Float32,
+        center: Point,
         radius: Float32,
         startAngle: Float64,
         endAngle: Float64,
@@ -423,7 +413,7 @@ public class Canvas <: Resource {
         let points = ArrayList<Point>()
         for (i in 0..=segments) {
             let angle = startAngle + (endAngle - startAngle) * (Float64(i) / Float64(segments))
-            points.add(Point(centerX + Float32(sin(angle)) * radius, centerY - Float32(cos(angle)) * radius))
+            points.add(Point(center.x + Float32(sin(angle)) * radius, center.y - Float32(cos(angle)) * radius))
         }
         polyline(points, pen)
     }
@@ -436,8 +426,7 @@ public class Canvas <: Resource {
      */
     public func marker(
         style: MarkerStyle,
-        x: Float32,
-        y: Float32,
+        center: Point,
         size: Float32,
         color: Color,
         edge!: ?Pen = None
@@ -445,6 +434,8 @@ public class Canvas <: Resource {
         if (style.isHidden() || size <= 0.0) {
             return
         }
+        let x = center.x
+        let y = center.y
         match (style) {
             case Circle =>
                 target.fillCircle(x, y, size, color)
@@ -474,45 +465,42 @@ public class Canvas <: Resource {
 
     // --- text --------------------------------------------------------------------------------
 
-    /** Draws text with its top-left corner at `(x, y)`. */
+    /** Draws text with its top-left corner at `position`. */
     public func text(
         content: String,
-        x: Float32,
-        y: Float32,
+        position: Point,
         color: Color,
-        size!: Float32 = 13.0,
-        style!: FontStyle = FontStyle.regular
-    ): Unit {
-        target.text(content, x, y, color, pointSize: size, style: style)
-    }
-
-    /** Draws text anchored at `(x, y)` according to the two alignments. */
-    public func textAnchored(
-        content: String,
-        x: Float32,
-        y: Float32,
-        color: Color,
-        size!: Float32 = 13.0,
-        hAlign!: HAlign = HAlign.Left,
-        vAlign!: VAlign = VAlign.Top,
-        style!: FontStyle = FontStyle.regular
+        options!: TextOptions = TextOptions()
     ): Unit {
         if (content.isEmpty()) {
             return
         }
-        let width = target.textWidth(content, pointSize: size, style: style)
-        let height = target.textHeight(pointSize: size, style: style)
-        let tx = match (hAlign) {
-            case Left => x
-            case Center => x - width / 2.0
-            case Right => x - width
+        target.text(content, position.x, position.y, color, pointSize: options.size, style: options.style)
+    }
+
+    /** Draws text anchored at `position` according to the two alignments. */
+    public func textAnchored(
+        content: String,
+        position: Point,
+        color: Color,
+        options!: TextOptions = TextOptions()
+    ): Unit {
+        if (content.isEmpty()) {
+            return
         }
-        let ty = match (vAlign) {
-            case Top => y
-            case Middle => y - height / 2.0
-            case Bottom => y - height
+        let width = target.textWidth(content, pointSize: options.size, style: options.style)
+        let height = target.textHeight(pointSize: options.size, style: options.style)
+        let tx = match (options.hAlign) {
+            case Left => position.x
+            case Center => position.x - width / 2.0
+            case Right => position.x - width
         }
-        target.text(content, tx, ty, color, pointSize: size, style: style)
+        let ty = match (options.vAlign) {
+            case Top => position.y
+            case Middle => position.y - height / 2.0
+            case Bottom => position.y - height
+        }
+        target.text(content, tx, ty, color, pointSize: options.size, style: options.style)
     }
 
     /** Draws text centred in a rectangle. */
@@ -520,15 +508,17 @@ public class Canvas <: Resource {
         content: String,
         rect: Rect,
         color: Color,
-        size!: Float32 = 13.0,
-        style!: FontStyle = FontStyle.regular
+        options!: TextOptions = TextOptions()
     ): Unit {
-        target.textCenter(content, rect, color, pointSize: size, style: style)
+        if (content.isEmpty()) {
+            return
+        }
+        target.textCenter(content, rect, color, pointSize: options.size, style: options.style)
     }
 
     /**
      * Draws text rotated by `angleDegrees` (clockwise; -90 reads bottom-to-top), centred on
-     * `(centerX, centerY)` — the primitive behind rotated axis titles.
+     * `center` — the primitive behind rotated axis titles.
      *
      * The renderer rasterizes the string once into a cached texture and draws it through the
      * rotating texture pipeline, so a static rotated label costs one rasterization, not one per
@@ -536,14 +526,16 @@ public class Canvas <: Resource {
      */
     public func textRotated(
         content: String,
-        centerX: Float32,
-        centerY: Float32,
+        center: Point,
         angleDegrees: Float64,
         color: Color,
-        size!: Float32 = 13.0,
-        style!: FontStyle = FontStyle.regular
+        options!: TextOptions = TextOptions()
     ): Unit {
-        target.textRotated(content, centerX, centerY, angleDegrees, color, pointSize: size, style: style)
+        if (content.isEmpty()) {
+            return
+        }
+        target.textRotated(content, center.x, center.y, angleDegrees, color, pointSize: options.size,
+            style: options.style)
     }
 
     /**
@@ -556,17 +548,15 @@ public class Canvas <: Resource {
      */
     public func textStacked(
         content: String,
-        x: Float32,
-        y: Float32,
+        position: Point,
         color: Color,
-        size!: Float32 = 13.0,
-        style!: FontStyle = FontStyle.regular
+        options!: TextOptions = TextOptions()
     ): Unit {
         if (content.isEmpty()) {
             return
         }
-        let lineHeight = target.textHeight(pointSize: size, style: style) * 0.92
-        var row = y
+        let lineHeight = target.textHeight(pointSize: options.size, style: options.style) * 0.92
+        var row = position.y
         // Iterate runes, not bytes: a byte walk would split every multi-byte character.
         for (glyph in content.runes()) {
             let glyphText = String(glyph)
@@ -574,8 +564,8 @@ public class Canvas <: Resource {
                 row += lineHeight * 0.5
                 continue
             }
-            let width = target.textWidth(glyphText, pointSize: size, style: style)
-            target.text(glyphText, x - width / 2.0, row, color, pointSize: size, style: style)
+            let width = target.textWidth(glyphText, pointSize: options.size, style: options.style)
+            target.text(glyphText, position.x - width / 2.0, row, color, pointSize: options.size, style: options.style)
             row += lineHeight
         }
     }
@@ -613,6 +603,7 @@ public class Canvas <: Resource {
 
     // --- lifecycle ---------------------------------------------------------------------------
 
+    /** True after this canvas has released its cached textures and can no longer be drawn through. */
     public func isClosed(): Bool {
         closed
     }
@@ -623,6 +614,9 @@ public class Canvas <: Resource {
             return
         }
         closed = true
+        if (cachedFillTextureCount() == 0) {
+            return
+        }
         for ((_, texture) in solidCache) {
             texture.close()
         }
@@ -639,6 +633,8 @@ public class Canvas <: Resource {
      * The 1x1 texture carrying `color`, created on first use. Keyed by the packed RGBA so two
      * fills of the same colour share one texture; see the class comment for why the colour cannot
      * simply be a colour-mod.
+     *
+     * Throws `PlotException` when a frame exceeds the bounded distinct-colour cache.
      */
     private func solidTexture(color: Color): Texture {
         let key = packColor(color)
@@ -723,7 +719,7 @@ public class Canvas <: Resource {
     private func edgePen(edge: ?Pen, color: Color, size: Float32): Pen {
         match (edge) {
             case Some(pen) => pen
-            case None => Pen(width: maxF(1.2, size * 0.45), color: color)
+            case None => Pen(width: maxF32(1.2, size * 0.45), color: color)
         }
     }
 }
@@ -771,36 +767,20 @@ func packColor(color: Color): Int64 {
     (Int64(color.r) << 24) | (Int64(color.g) << 16) | (Int64(color.b) << 8) | Int64(color.a)
 }
 
-func clampUnit(value: Float64): Float64 {
-    if (value < 0.0) {
-        0.0
-    } else if (value > 1.0) {
-        1.0
-    } else {
-        value
-    }
+func nonNegativeRadius(value: Float32): Float32 {
+    maxF32(value, 0.0)
 }
 
-func absF64(value: Float64): Float64 {
-    if (value < 0.0) {
-        -value
-    } else {
-        value
-    }
+func hasUsableDashPattern(dash: Float32, gap: Float32): Bool {
+    dash > 0.0 && gap > 0.0
 }
 
-func minF(a: Float32, b: Float32): Float32 {
-    if (a < b) {
-        a
-    } else {
-        b
+func segmentDirection(from: Point, to: Point): ?(Float32, Float32, Float32) {
+    let dx = to.x - from.x
+    let dy = to.y - from.y
+    let length = Float32(sqrt(Float64(dx * dx + dy * dy)))
+    if (length <= 0.0) {
+        return None
     }
-}
-
-func maxF(a: Float32, b: Float32): Float32 {
-    if (a > b) {
-        a
-    } else {
-        b
-    }
+    Some((dx / length, dy / length, length))
 }

@@ -1,9 +1,9 @@
 package plot.axes
 
 import std.collection.ArrayList
-import sdl.{Color, FontStyle, Pen, Rect}
-import plot.canvas.{Canvas, HAlign, VAlign}
-import plot.core.{Bounds, LinearScale, Projection, Scale, Theme, Tick}
+import sdl.{Color, FontStyle, Pen, Point, Rect}
+import plot.canvas.{Canvas, HAlign, TextOptions, VAlign}
+import plot.core.{Bounds, LinearScale, Projection, Scale, Theme, Tick, maxF32}
 import plot.series.{HitResult, LegendEntry, Series}
 
 /** How a y-axis title is oriented. */
@@ -221,12 +221,12 @@ public class Axes <: Panel {
 
     /** The x range that would be drawn right now: view, else pinned limits, else autoscale. */
     public func effectiveXBounds(): Bounds {
-        resolveBounds(xView, xLimits, true)
+        resolveBounds(xView, xLimits, horizontal: true)
     }
 
     /** The y range that would be drawn right now. */
     public func effectiveYBounds(): Bounds {
-        resolveBounds(yView, yLimits, false)
+        resolveBounds(yView, yLimits, horizontal: false)
     }
 
     /** The plotting rectangle from the last draw — the region the data occupies. */
@@ -257,7 +257,7 @@ public class Axes <: Panel {
         drawTicks(canvas, projection, theme)
         drawLabels(canvas, rect, theme)
         drawColorBar(canvas, theme)
-        drawLegend(canvas, rect, theme, entries)
+        drawCartesianLegend(canvas, rect, theme, entries)
     }
 
     /** The nearest data point to a pixel across all visible series, for tooltips. */
@@ -329,7 +329,7 @@ public class Axes <: Panel {
         yScale.setDomain(effectiveYBounds())
     }
 
-    private func resolveBounds(view: ?Bounds, limits: ?Bounds, horizontal: Bool): Bounds {
+    private func resolveBounds(view: ?Bounds, limits: ?Bounds, horizontal!: Bool): Bounds {
         match (view) {
             case Some(bounds) => return bounds
             case None => ()
@@ -375,6 +375,10 @@ public class Axes <: Panel {
         } else {
             yScale
         }
+        finalizeAutoBounds(result, exact, scale)
+    }
+
+    private func finalizeAutoBounds(result: ?Bounds, exact: Bool, scale: Scale): Bounds {
         match (result) {
             case Some(bounds) =>
                 let usable = bounds.nonDegenerate()
@@ -412,8 +416,8 @@ public class Axes <: Panel {
         }
         let (legendW, legendH) = legend.measure(canvas, entries, theme)
         match (legend.position) {
-            case OutsideRight => area = Rect(area.x, area.y, maxOf(0.0, area.w - legendW - LEGEND_INSET), area.h)
-            case OutsideBottom => area = Rect(area.x, area.y, area.w, maxOf(0.0, area.h - legendH - LEGEND_INSET))
+            case OutsideRight => area = Rect(area.x, area.y, maxF32(0.0, area.w - legendW - LEGEND_INSET), area.h)
+            case OutsideBottom => area = Rect(area.x, area.y, area.w, maxF32(0.0, area.h - legendH - LEGEND_INSET))
             case _ => ()
         }
 
@@ -449,7 +453,7 @@ public class Axes <: Panel {
             }
             case None => ()
         }
-        Rect(area.x + left, area.y + top, maxOf(1.0, area.w - left - right), maxOf(1.0, area.h - bottom - top))
+        Rect(area.x + left, area.y + top, maxF32(1.0, area.w - left - right), maxF32(1.0, area.h - bottom - top))
     }
 
     private func drawPanelBackground(canvas: Canvas, theme: Theme): Unit {
@@ -545,8 +549,8 @@ public class Axes <: Panel {
                 canvas.line(px, plotRect.bottom(), px, plotRect.bottom() + length, pen)
             }
             if (showTickLabels && !tick.label.isEmpty()) {
-                canvas.textAnchored(tick.label, px, plotRect.bottom() + length + TICK_LABEL_GAP, theme.mutedText,
-                    size: theme.tickSize, hAlign: HAlign.Center, vAlign: VAlign.Top)
+                canvas.textAnchored(tick.label, Point(px, plotRect.bottom() + length + TICK_LABEL_GAP), theme.mutedText,
+                    options: TextOptions(size: theme.tickSize, hAlign: HAlign.Center, vAlign: VAlign.Top))
             }
         }
         for (tick in yScale.ticks()) {
@@ -559,8 +563,8 @@ public class Axes <: Panel {
                 canvas.line(plotRect.x - length, py, plotRect.x, py, pen)
             }
             if (showTickLabels && !tick.label.isEmpty()) {
-                canvas.textAnchored(tick.label, plotRect.x - length - TICK_LABEL_GAP, py, theme.mutedText,
-                    size: theme.tickSize, hAlign: HAlign.Right, vAlign: VAlign.Middle)
+                canvas.textAnchored(tick.label, Point(plotRect.x - length - TICK_LABEL_GAP, py), theme.mutedText,
+                    options: TextOptions(size: theme.tickSize, hAlign: HAlign.Right, vAlign: VAlign.Middle))
             }
         }
     }
@@ -575,25 +579,28 @@ public class Axes <: Panel {
 
     private func drawLabels(canvas: Canvas, rect: Rect, theme: Theme): Unit {
         if (!title.isEmpty()) {
-            canvas.textAnchored(title, plotRect.centerX(), rect.y + PANEL_PADDING, theme.text, size: theme.titleSize,
-                hAlign: HAlign.Center, vAlign: VAlign.Top, style: FontStyle.regular.withBold())
+            canvas.textAnchored(title, Point(plotRect.centerX(), rect.y + PANEL_PADDING), theme.text,
+                options: TextOptions(size: theme.titleSize, hAlign: HAlign.Center, vAlign: VAlign.Top,
+                    style: FontStyle.regular.withBold()))
         }
         if (!xLabel.isEmpty()) {
-            canvas.textAnchored(xLabel, plotRect.centerX(), rect.bottom() - PANEL_PADDING, theme.text,
-                size: theme.labelSize, hAlign: HAlign.Center, vAlign: VAlign.Bottom)
+            canvas.textAnchored(xLabel, Point(plotRect.centerX(), rect.bottom() - PANEL_PADDING), theme.text,
+                options: TextOptions(size: theme.labelSize, hAlign: HAlign.Center, vAlign: VAlign.Bottom))
         }
         if (yLabel.isEmpty()) {
             return
         }
         match (yLabelOrientation) {
-            case Vertical => canvas.textRotated(yLabel, rect.x + PANEL_PADDING + yLabelExtent(canvas, theme) / 2.0,
-                plotRect.centerY(), -90.0, theme.text, size: theme.labelSize)
+            case Vertical => canvas.textRotated(yLabel,
+                Point(rect.x + PANEL_PADDING + yLabelExtent(canvas, theme) / 2.0, plotRect.centerY()), -90.0, theme.text,
+                options: TextOptions(size: theme.labelSize))
             case Stacked =>
                 let height = canvas.stackedTextHeight(yLabel, size: theme.labelSize)
-                canvas.textStacked(yLabel, rect.x + PANEL_PADDING + yLabelExtent(canvas, theme) / 2.0,
-                    plotRect.centerY() - height / 2.0, theme.text, size: theme.labelSize)
-            case Horizontal => canvas.textAnchored(yLabel, plotRect.x, plotRect.y - TICK_LABEL_GAP, theme.text,
-                size: theme.labelSize, hAlign: HAlign.Left, vAlign: VAlign.Bottom)
+                canvas.textStacked(yLabel,
+                    Point(rect.x + PANEL_PADDING + yLabelExtent(canvas, theme) / 2.0, plotRect.centerY() - height / 2.0),
+                    theme.text, options: TextOptions(size: theme.labelSize))
+            case Horizontal => canvas.textAnchored(yLabel, Point(plotRect.x, plotRect.y - TICK_LABEL_GAP), theme.text,
+                options: TextOptions(size: theme.labelSize, hAlign: HAlign.Left, vAlign: VAlign.Bottom))
         }
     }
 
@@ -610,7 +617,7 @@ public class Axes <: Panel {
         colorBar.draw(canvas, frame, theme)
     }
 
-    private func drawLegend(canvas: Canvas, rect: Rect, theme: Theme, entries: Array<LegendEntry>): Unit {
+    private func drawCartesianLegend(canvas: Canvas, rect: Rect, theme: Theme, entries: Array<LegendEntry>): Unit {
         if (legend.isHidden() || entries.size == 0) {
             return
         }
@@ -631,7 +638,7 @@ public class Axes <: Panel {
         var width = 0.0f32
         for (tick in ticks) {
             if (!tick.label.isEmpty()) {
-                width = maxOf(width, canvas.textWidth(tick.label, size: theme.tickSize))
+                width = maxF32(width, canvas.textWidth(tick.label, size: theme.tickSize))
             }
         }
         width

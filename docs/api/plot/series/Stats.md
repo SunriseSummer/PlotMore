@@ -174,7 +174,7 @@ public static func histogram(values: Array<Float64>, range: Bounds, count: Int64
 
 ### suggestBinCount
 
-按 Freedman-Diaconis 规则选择的分箱数，钳制在 `1..200`。分箱宽度 `2 * IQR / n^(1/3)` 随散布而不仅随样本量适应——这是重尾分布不被切成噪声的原因；四分位距为零（过半质量集中在同一个值上）时退回 Sturges 规则。有限样本少于两个或全部相等时为 1。
+按照 Freedman-Diaconis 规则选择分箱数，并限制在 `1..200`。分箱宽度为 `2 * IQR / n^(1/3)`，同时考虑样本量和离散程度。四分位距为零时使用 Sturges 规则；有限样本少于两个或全部相等时返回 1。
 
 ```cangjie
 public static func suggestBinCount(values: Array<Float64>): Int64

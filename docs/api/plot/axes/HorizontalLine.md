@@ -18,7 +18,7 @@ public class HorizontalLine <: Annotation
 
 ## 说明
 
-参考线在全部系列之后绘制并被裁剪到面板内。y 标度无法表达构造时给定的值时（如对数轴上的零或负值），整条线跳过不画，而不是画在错误的位置。默认虚线，让参考读作标注而非数据。
+参考线在全部系列之后绘制，并裁剪到面板内。y 标度无法表示给定值时（例如对数轴上的零或负值），不绘制该线。默认使用虚线，以便与数据系列区分。
 
 ## 示例
 
@@ -64,7 +64,7 @@ main(): Unit {
 | 成员 | 说明 |
 |---|---|
 | [`color`](#color) | 线条颜色；`None` 用主题的次要文字色。 |
-| [`style`](#style) | 线型；默认 `Dashed`，让参考线读作标注而非数据。 |
+| [`style`](#style) | 线型；默认为 `Dashed`，以便与数据系列区分。 |
 | [`width`](#width) | 线宽，逻辑像素，默认 `1.4`。 |
 | [`label`](#label) | 画在线条右端上方的可选说明；为空不绘制。 |
 
@@ -110,7 +110,7 @@ public var color: ?Color = None
 
 ### style
 
-线型；默认 `Dashed`，让参考线读作标注而非数据。取值见 [LineStyle](../canvas/LineStyle.md)。
+线型；默认为 `Dashed`，以便与数据系列区分。取值见 [LineStyle](../canvas/LineStyle.md)。
 
 ```cangjie
 public var style: LineStyle = LineStyle.Dashed

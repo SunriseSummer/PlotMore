@@ -12,6 +12,10 @@
 public class RadarTrace
 ```
 
+## 配置校验
+
+`fillOpacity` 必须是有限的 `0..1` 值，`lineWidth` 必须有限且为正；违反约束立即抛出 [`PlotException`](../core/PlotException.md)。`marker` 与 `visible` 也由可写属性封装，但不附加数值校验。
+
 ## 示例
 
 ```cangjie verify
@@ -100,7 +104,7 @@ public var color: ?Color = None
 围合多边形的填充不透明度，`0..1`；0 只画轮廓。
 
 ```cangjie
-public var fillOpacity: Float64 = 0.2
+public mut prop fillOpacity: Float64
 ```
 
 ### lineWidth
@@ -108,7 +112,7 @@ public var fillOpacity: Float64 = 0.2
 轮廓宽度，逻辑像素。
 
 ```cangjie
-public var lineWidth: Float32 = 2.0
+public mut prop lineWidth: Float32
 ```
 
 ### marker
@@ -116,7 +120,7 @@ public var lineWidth: Float32 = 2.0
 每个顶点处的标记符号。取值见 [MarkerStyle](../canvas/MarkerStyle.md)；`NoMarker` 不画顶点标记。
 
 ```cangjie
-public var marker: MarkerStyle = MarkerStyle.Circle
+public mut prop marker: MarkerStyle
 ```
 
 ### visible
@@ -124,7 +128,7 @@ public var marker: MarkerStyle = MarkerStyle.Circle
 是否绘制该轨迹。关闭的轨迹不绘制、也不参与径向量程的自动适配，其图例条目保留原位并减淡显示；用 [RadarAxes.toggleTrace](RadarAxes.md#toggletrace) 可按下标切换。
 
 ```cangjie
-public var visible: Bool = true
+public mut prop visible: Bool
 ```
 
 ## 另请参阅

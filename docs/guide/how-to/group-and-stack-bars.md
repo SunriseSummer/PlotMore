@@ -4,9 +4,9 @@
 
 用同一份分类数据生成并列柱和堆叠柱两个面板，并导出为一张 PNG。并列柱回答“同一季度中各渠道谁更高”，堆叠柱回答“总量由哪些渠道构成”，两者不能只靠一个样式开关互相替代。
 
-![并列柱画廊结果](../../../examples/gallery/bar-grouped.png)
+![PlotMore 并列柱形图示例](../../../examples/gallery/bar-grouped.png)
 
-![堆叠柱画廊结果](../../../examples/gallery/bar-stacked.png)
+![PlotMore 堆叠柱形图示例](../../../examples/gallery/bar-stacked.png)
 
 ## 适用场景
 

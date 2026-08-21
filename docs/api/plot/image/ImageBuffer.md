@@ -14,7 +14,7 @@ public class ImageBuffer
 
 ## 说明
 
-引用语义贯穿始终：[pixels](#pixels) 返回的就是背后的数组本身，调用方应把它当作只读。每像素 4 字节依次为红、绿、蓝、alpha。边长上限为 16777216（2^24）像素：本包各解码器都会算出 `width * height * 4`，仓颉对 `Int64` 溢出会直接 trap，先行拒绝越界尺寸才能让损坏的文件头表现为可捕获的 [PlotException](../core/PlotException.md) 而非算术 trap。
+[pixels](#pixels) 返回内部数组而非副本，调用方应将其视为只读。每个像素依次使用红、绿、蓝和 alpha 四个字节。单边尺寸上限为 16777216（2^24）像素；构造时预先校验尺寸，避免计算 `width * height * 4` 时发生 `Int64` 溢出，并将无效文件头报告为可捕获的 [PlotException](../core/PlotException.md)。
 
 ## 示例
 
@@ -46,7 +46,7 @@ main(): Unit {
 |---|---|
 | [`width()`](#width) | 宽度（像素），始终为正。 |
 | [`height()`](#height) | 高度（像素），始终为正。 |
-| [`pixels()`](#pixels) | 背后的 RGBA 字节数组——不是副本，调用方应视为只读。 |
+| [`pixels()`](#pixels) | 内部 RGBA 字节数组；不是副本，调用方应视为只读。 |
 
 ## 构造函数
 
@@ -92,7 +92,7 @@ public func height(): Int64
 
 ### pixels
 
-背后的 RGBA 字节数组——不是副本，调用方应视为只读。
+返回内部 RGBA 字节数组。结果不是副本，调用方应视为只读。
 
 ```cangjie
 public func pixels(): Array<UInt8>

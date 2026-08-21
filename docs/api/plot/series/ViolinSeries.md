@@ -4,13 +4,17 @@
 
 `plot.series` 中的 public class
 
-小提琴图系列：每组样本的核密度估计沿类别位置左右镜像成对称轮廓。小提琴显示分布的形状，而箱线图只显示四分位数——这正是看出双峰样本与只看到一个宽箱的差别。密度终究是估计：平滑程度取决于带宽选择而非数据本身，形状承载论点时请显式设置 `bandwidth`。
+小提琴图系列：将每组样本的核密度估计沿类别位置镜像为对称轮廓。与只显示四分位数的箱线图相比，小提琴图可以呈现多峰等分布形状。密度曲线受带宽影响；当分析结论依赖曲线形状时，应显式设置 `bandwidth`。
 
 ## 声明
 
 ```cangjie
 public class ViolinSeries <: Series
 ```
+
+## 配置校验
+
+`bandFraction` 与 `fillOpacity` 必须是有限的 `0..1` 值，`resolution` 必须不小于 2，`bandwidth` 为 `Some` 时必须有限且为正；违反约束立即抛出 [`PlotException`](../core/PlotException.md)。
 
 ## 继承
 
@@ -161,10 +165,10 @@ public override func legend(theme: Theme): Array<LegendEntry>
 
 ### bandFraction
 
-满宽小提琴占类别带的比例，`0..1`。默认 `0.8`，超出范围按边界处理。
+满宽小提琴占类别带的比例，`0..1`。默认 `0.8`；超出范围或非有限值时抛出 `PlotException`。
 
 ```cangjie
-public var bandFraction: Float64 = 0.8
+public mut prop bandFraction: Float64
 ```
 
 ### resolution
@@ -172,7 +176,7 @@ public var bandFraction: Float64 = 0.8
 每条密度曲线的采样点数。越高越平滑，也越慢；默认 `96`。
 
 ```cangjie
-public var resolution: Int64 = 96
+public mut prop resolution: Int64
 ```
 
 ### bandwidth
@@ -180,7 +184,7 @@ public var resolution: Int64 = 96
 核带宽；`None` 用 Silverman 经验规则。核带宽即高斯核的标准差（见 [Stats.silvermanBandwidth](Stats.md#silvermanbandwidth)），默认 `None`。
 
 ```cangjie
-public var bandwidth: ?Float64 = None
+public mut prop bandwidth: ?Float64
 ```
 
 ### showBox
@@ -204,7 +208,7 @@ public var showMedian: Bool = true
 填充不透明度，`0..1`。默认 `0.4`。
 
 ```cangjie
-public var fillOpacity: Float64 = 0.4
+public mut prop fillOpacity: Float64
 ```
 
 ### showEdge

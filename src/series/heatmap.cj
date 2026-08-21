@@ -1,8 +1,9 @@
 package plot.series
 
-import sdl.{Color, Rect}
-import plot.canvas.{Canvas, HAlign, VAlign}
-import plot.core.{Bounds, Colormap, Colors, NumberFormat, PlotException, Projection, Theme, isFinite}
+import sdl.{Color, Point, Rect}
+import plot.canvas.{Canvas, HAlign, TextOptions, VAlign}
+import plot.core.{Bounds, Colormap, Colors, NumberFormat, PlotException, Projection, Theme}
+import plot.core.{absF32, isFinite, maxF64, minF32, requireNonNegativeF32}
 
 /**
  * A 2D scalar field on a regular grid, coloured through a colormap.
@@ -21,6 +22,10 @@ public class HeatmapSeries <: Series {
     private let values: Array<Float64>
     private let rowCount: Int64
     private let columnCount: Int64
+    private var cellGapValue: Float32 = 0.5
+    private var cornerRadiusValue: Float32 = 0.0
+    private var showValuesValue: Bool = false
+    private var valueDecimalsValue: ?Int64 = None
 
     /** The colour ramp; `None` follows `theme.colormap`. */
     public var map: ?Colormap = None
@@ -32,16 +37,50 @@ public class HeatmapSeries <: Series {
     public var originTop: Bool = false
 
     /** Pixel gap between cells; a hairline gap reads as a grid without drawing one. */
-    public var cellGap: Float32 = 0.5
+    public mut prop cellGap: Float32 {
+        get() {
+            cellGapValue
+        }
+        set(value) {
+            cellGapValue = requireNonNegativeF32("Heatmap cellGap", value)
+        }
+    }
 
     /** Corner rounding per cell, in logical pixels. */
-    public var cornerRadius: Float32 = 0.0
+    public mut prop cornerRadius: Float32 {
+        get() {
+            cornerRadiusValue
+        }
+        set(value) {
+            cornerRadiusValue = requireNonNegativeF32("Heatmap cornerRadius", value)
+        }
+    }
 
     /** Prints each cell's value, in a colour chosen to contrast with the cell. */
-    public var showValues: Bool = false
+    public mut prop showValues: Bool {
+        get() {
+            showValuesValue
+        }
+        set(value) {
+            showValuesValue = value
+        }
+    }
 
-    /** Decimal places for `showValues`; `None` picks a compact form. */
-    public var valueDecimals: ?Int64 = None
+    /** Decimal places for `showValues`; `None` picks a compact form. Throws `PlotException` outside `0..12`. */
+    public mut prop valueDecimals: ?Int64 {
+        get() {
+            valueDecimalsValue
+        }
+        /** Throws `PlotException` when a concrete value falls outside `0..12`. */
+        set(value) {
+            if (let Some(places) <- value) {
+                if (places < 0 || places > 12) {
+                    throw PlotException("Heatmap valueDecimals must be within 0..12; got ${places}.")
+                }
+            }
+            valueDecimalsValue = value
+        }
+    }
 
     /** The data x range the grid spans; `None` uses `0 .. columns-1` at cell centres. */
     public var xRange: ?Bounds = None
@@ -70,6 +109,7 @@ public class HeatmapSeries <: Series {
     /**
      * Builds a heatmap from a function sampled over the grid — the common case for a field defined
      * analytically rather than measured.
+     * Throws `PlotException` when either grid dimension is non-positive.
      */
     public static func fromFunction(
         rows: Int64,
@@ -125,10 +165,24 @@ public class HeatmapSeries <: Series {
         map ?? theme.colormap
     }
 
+    private func resolvedXRange(): Bounds {
+        match (xRange) {
+            case Some(bounds) => bounds
+            case None => Bounds(0.0, Float64(columnCount - 1))
+        }
+    }
+
+    private func resolvedYRange(): Bounds {
+        match (yRange) {
+            case Some(bounds) => bounds
+            case None => Bounds(0.0, Float64(rowCount - 1))
+        }
+    }
+
     public func dataBounds(): ?(Bounds, Bounds) {
         // Bounds reach half a cell past the centres, so the outermost cells are fully on the panel.
-        let x = xRange ?? Bounds(0.0, Float64(columnCount - 1))
-        let y = yRange ?? Bounds(0.0, Float64(rowCount - 1))
+        let x = resolvedXRange()
+        let y = resolvedYRange()
         Some((x.padded(halfCell(x, columnCount)), y.padded(halfCell(y, rowCount))))
     }
 
@@ -140,8 +194,8 @@ public class HeatmapSeries <: Series {
     public func draw(canvas: Canvas, projection: Projection, theme: Theme): Unit {
         let ramp = resolvedColormap(theme)
         let range = resolvedValueRange()
-        let x = xRange ?? Bounds(0.0, Float64(columnCount - 1))
-        let y = yRange ?? Bounds(0.0, Float64(rowCount - 1))
+        let x = resolvedXRange()
+        let y = resolvedYRange()
         let halfX = halfCell(x, columnCount)
         let halfY = halfCell(y, rowCount)
         for (r in 0..rowCount) {
@@ -161,8 +215,8 @@ public class HeatmapSeries <: Series {
                 let right = projection.pixelX(centerX + halfX)
                 let top = projection.pixelY(centerY + halfY)
                 let bottom = projection.pixelY(centerY - halfY)
-                let rect = Rect(minOfF(left, right) + cellGap, minOfF(top, bottom) + cellGap,
-                    absF(right - left) - cellGap * 2.0, absF(bottom - top) - cellGap * 2.0)
+                let rect = Rect(minF32(left, right) + cellGap, minF32(top, bottom) + cellGap,
+                    absF32(right - left) - cellGap * 2.0, absF32(bottom - top) - cellGap * 2.0)
                 if (rect.w <= 0.0 || rect.h <= 0.0) {
                     continue
                 }
@@ -179,6 +233,7 @@ public class HeatmapSeries <: Series {
         }
     }
 
+    /** Builds a sampled colormap ramp, or no entry when this series has no label. */
     public override func legend(theme: Theme): Array<LegendEntry> {
         if (label.isEmpty()) {
             return []
@@ -198,9 +253,10 @@ public class HeatmapSeries <: Series {
         ]
     }
 
+    /** Returns the finite heatmap cell nearest the pixel, or `None` outside the grid or over a gap. */
     public override func hitTest(px: Float32, py: Float32, projection: Projection, theme: Theme): ?HitResult {
-        let x = xRange ?? Bounds(0.0, Float64(columnCount - 1))
-        let y = yRange ?? Bounds(0.0, Float64(rowCount - 1))
+        let x = resolvedXRange()
+        let y = resolvedYRange()
         let dataX = projection.dataX(px)
         let dataY = projection.dataY(py)
         let column = nearestIndex(x, dataX, columnCount)
@@ -240,8 +296,8 @@ public class HeatmapSeries <: Series {
         if (canvas.textWidth(text, size: theme.annotationSize) > rect.w) {
             return
         }
-        canvas.textAnchored(text, rect.centerX(), rect.centerY(), Colors.contrastText(cellColor),
-            size: theme.annotationSize, hAlign: HAlign.Center, vAlign: VAlign.Middle)
+        canvas.textAnchored(text, Point(rect.centerX(), rect.centerY()), Colors.contrastText(cellColor),
+            options: TextOptions(size: theme.annotationSize, hAlign: HAlign.Center, vAlign: VAlign.Middle))
     }
 
     private func nearestIndex(range: Bounds, value: Float64, count: Int64): Int64 {
@@ -267,7 +323,7 @@ func sampleAt(range: Bounds, index: Int64, count: Int64): Float64 {
 /** Half a cell's extent, so cells drawn at their centres tile without overlapping. */
 func halfCell(range: Bounds, count: Int64): Float64 {
     if (count <= 1) {
-        return maxOf(range.span() / 2.0, 0.5)
+        return maxF64(range.span() / 2.0, 0.5)
     }
     range.span() / Float64(count - 1) / 2.0
 }

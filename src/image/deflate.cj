@@ -37,6 +37,28 @@ const END_OF_BLOCK: Int64 = 256
 
 /** Sentinel for "no entry" in the hash head/chain tables; positions are never negative. */
 const EMPTY_SLOT: Int64 = -1
+const DEFLATE_BYTE_BITS: Int64 = 8
+const DEFLATE_BYTE_MASK: UInt32 = 0xFF
+const HASH_FIRST_SHIFT: Int64 = 10
+const HASH_SECOND_SHIFT: Int64 = 5
+const FIXED_LITERAL_8BIT_MAX: Int64 = 143
+const FIXED_LITERAL_8BIT_BASE: Int64 = 0x30
+const FIXED_LITERAL_9BIT_MAX: Int64 = 255
+const FIXED_LITERAL_9BIT_BASE: Int64 = 0x190
+const FIXED_LITERAL_9BIT_OFFSET: Int64 = 144
+const FIXED_LENGTH_7BIT_MAX: Int64 = 279
+const FIXED_LENGTH_7BIT_OFFSET: Int64 = 256
+const FIXED_LENGTH_8BIT_BASE: Int64 = 0xC0
+const FIXED_LENGTH_8BIT_OFFSET: Int64 = 280
+const FIXED_CODE_7_BITS: Int64 = 7
+const FIXED_CODE_8_BITS: Int64 = 8
+const FIXED_CODE_9_BITS: Int64 = 9
+const LENGTH_SYMBOL_BASE: Int64 = 257
+const DISTANCE_CODE_BITS: Int64 = 5
+const ZLIB_HEADER_SIZE: Int64 = 2
+const ZLIB_CHECKSUM_SIZE: Int64 = 4
+const ZLIB_CMF: UInt8 = 0x78
+const ZLIB_FLG: UInt8 = 0x01
 
 /** Smallest length each length code 257..285 encodes (RFC 1951 §3.2.5). */
 let LENGTH_BASE: Array<Int64> = [
@@ -219,10 +241,10 @@ class BitWriter {
     func writeBits(value: UInt32, count: Int64): Unit {
         pending |= (value << UInt32(pendingBits))
         pendingBits += count
-        while (pendingBits >= 8) {
-            out.add(UInt8(pending & 0xFF))
-            pending >>= 8
-            pendingBits -= 8
+        while (pendingBits >= DEFLATE_BYTE_BITS) {
+            out.add(UInt8(pending & DEFLATE_BYTE_MASK))
+            pending >>= UInt32(DEFLATE_BYTE_BITS)
+            pendingBits -= DEFLATE_BYTE_BITS
         }
     }
 
@@ -234,7 +256,7 @@ class BitWriter {
     /** Zero-pads the final partial byte and yields the packed stream. */
     func finish(): Array<UInt8> {
         if (pendingBits > 0) {
-            out.add(UInt8(pending & 0xFF))
+            out.add(UInt8(pending & DEFLATE_BYTE_MASK))
             pending = 0
             pendingBits = 0
         }
@@ -367,33 +389,34 @@ class Deflater {
 
     /** Hashes the three bytes at `pos`; `MIN_MATCH` is 3, so three bytes is the shortest useful key. */
     private func hashAt(pos: Int64): Int64 {
-        ((Int64(data[pos]) << 10) ^ (Int64(data[pos + 1]) << 5) ^ Int64(data[pos + 2])) & HASH_MASK
+        ((Int64(data[pos]) << HASH_FIRST_SHIFT) ^ (Int64(data[pos + 1]) << HASH_SECOND_SHIFT) ^ Int64(data[pos + 2])) &
+            HASH_MASK
     }
 
     /** Emits one literal/length symbol under the fixed Huffman code table (RFC 1951 §3.2.6). */
     private func emitSymbol(symbol: Int64): Unit {
-        if (symbol <= 143) {
-            writer.writeCode(UInt32(0x30 + symbol), 8)
-        } else if (symbol <= 255) {
-            writer.writeCode(UInt32(0x190 + symbol - 144), 9)
-        } else if (symbol <= 279) {
-            writer.writeCode(UInt32(symbol - 256), 7)
+        if (symbol <= FIXED_LITERAL_8BIT_MAX) {
+            writer.writeCode(UInt32(FIXED_LITERAL_8BIT_BASE + symbol), FIXED_CODE_8_BITS)
+        } else if (symbol <= FIXED_LITERAL_9BIT_MAX) {
+            writer.writeCode(UInt32(FIXED_LITERAL_9BIT_BASE + symbol - FIXED_LITERAL_9BIT_OFFSET), FIXED_CODE_9_BITS)
+        } else if (symbol <= FIXED_LENGTH_7BIT_MAX) {
+            writer.writeCode(UInt32(symbol - FIXED_LENGTH_7BIT_OFFSET), FIXED_CODE_7_BITS)
         } else {
-            writer.writeCode(UInt32(0xC0 + symbol - 280), 8)
+            writer.writeCode(UInt32(FIXED_LENGTH_8BIT_BASE + symbol - FIXED_LENGTH_8BIT_OFFSET), FIXED_CODE_8_BITS)
         }
     }
 
     /** Emits a length/distance pair: each code, then its extra bits packed least-significant first. */
     private func emitMatch(length: Int64, distance: Int64): Unit {
         let lengthCode = largestIndexNotAbove(LENGTH_BASE, length)
-        emitSymbol(257 + lengthCode)
+        emitSymbol(LENGTH_SYMBOL_BASE + lengthCode)
         let lengthExtra = LENGTH_EXTRA[lengthCode]
         if (lengthExtra > 0) {
             writer.writeBits(UInt32(length - LENGTH_BASE[lengthCode]), lengthExtra)
         }
         let distanceCode = largestIndexNotAbove(DISTANCE_BASE, distance)
         // Under fixed Huffman every distance code is its own 5-bit value, most-significant bit first.
-        writer.writeCode(UInt32(distanceCode), 5)
+        writer.writeCode(UInt32(distanceCode), DISTANCE_CODE_BITS)
         let distanceExtra = DISTANCE_EXTRA[distanceCode]
         if (distanceExtra > 0) {
             writer.writeBits(UInt32(distance - DISTANCE_BASE[distanceCode]), distanceExtra)
@@ -407,20 +430,20 @@ class Deflater {
 func compressToZlib(data: Array<UInt8>): Array<UInt8> {
     let body = Deflater(data).encode()
     let checksum = adler32(data)
-    let out = Array<UInt8>(2 + body.size + 4, repeat: 0)
+    let out = Array<UInt8>(ZLIB_HEADER_SIZE + body.size + ZLIB_CHECKSUM_SIZE, repeat: 0)
     // CMF: compression method 8 (deflate) with CINFO 7, i.e. the full 32K window the encoder uses.
-    out[0] = 0x78
+    out[0] = ZLIB_CMF
     // FLG: no preset dictionary, level 0. The pair is also chosen so (0x78 << 8 | 0x01) is a multiple
     // of 31, which RFC 1950 §2.2 requires of the header and every decoder checks first.
-    out[1] = 0x01
+    out[1] = ZLIB_FLG
     for (i in 0..body.size) {
-        out[2 + i] = body[i]
+        out[ZLIB_HEADER_SIZE + i] = body[i]
     }
     // Adler-32 of the *uncompressed* data, big-endian, closes the stream (RFC 1950 §2.2).
-    let tail = 2 + body.size
-    out[tail] = UInt8((checksum >> 24) & 0xFF)
-    out[tail + 1] = UInt8((checksum >> 16) & 0xFF)
-    out[tail + 2] = UInt8((checksum >> 8) & 0xFF)
-    out[tail + 3] = UInt8(checksum & 0xFF)
+    let tail = ZLIB_HEADER_SIZE + body.size
+    out[tail] = UInt8((checksum >> UInt32(DEFLATE_BYTE_BITS * 3)) & DEFLATE_BYTE_MASK)
+    out[tail + 1] = UInt8((checksum >> UInt32(DEFLATE_BYTE_BITS * 2)) & DEFLATE_BYTE_MASK)
+    out[tail + 2] = UInt8((checksum >> UInt32(DEFLATE_BYTE_BITS)) & DEFLATE_BYTE_MASK)
+    out[tail + 3] = UInt8(checksum & DEFLATE_BYTE_MASK)
     out
 }

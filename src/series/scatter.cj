@@ -1,9 +1,9 @@
 package plot.series
 
 import std.math.sqrt
-import sdl.{Color, Pen, Rect}
+import sdl.{Color, Pen, Point, Rect}
 import plot.canvas.{Canvas, MarkerStyle}
-import plot.core.{Bounds, Colormap, Colors, PlotException, Projection, Theme}
+import plot.core.{Bounds, Colormap, Colors, PlotException, Projection, Theme, clampUnitF64}
 
 /**
  * Points at `(x, y)`, optionally sized and coloured by further dimensions.
@@ -22,15 +22,48 @@ import plot.core.{Bounds, Colormap, Colors, PlotException, Projection, Theme}
 public class ScatterSeries <: Series {
     private let xs: Array<Float64>
     private let ys: Array<Float64>
+    private var markerValue: MarkerStyle = MarkerStyle.Circle
+    private var sizeValue: ?Float32 = None
+    private var showEdgeValue: Bool = true
 
     /** The glyph drawn at each point. */
-    public var marker: MarkerStyle = MarkerStyle.Circle
+    public mut prop marker: MarkerStyle {
+        get() {
+            markerValue
+        }
+        set(value) {
+            markerValue = value
+        }
+    }
 
-    /** Marker radius; `None` follows `theme.markerSize`. Overridden per point by `sizeBy`. */
-    public var size: ?Float32 = None
+    /**
+     * Marker radius; `None` follows `theme.markerSize`.
+     * Throws `PlotException` when a concrete radius is non-finite or non-positive.
+     */
+    public mut prop size: ?Float32 {
+        get() {
+            sizeValue
+        }
+        /** Throws `PlotException` when a concrete radius is non-positive or non-finite. */
+        set(value) {
+            if (let Some(radius) <- value) {
+                if (radius.isNaN() || radius.isInf() || radius <= 0.0) {
+                    throw PlotException("Scatter marker size must be finite and positive; got ${radius}.")
+                }
+            }
+            sizeValue = value
+        }
+    }
 
     /** Draws a hairline outline around each marker so overlapping points stay countable. */
-    public var showEdge: Bool = true
+    public mut prop showEdge: Bool {
+        get() {
+            showEdgeValue
+        }
+        set(value) {
+            showEdgeValue = value
+        }
+    }
 
     private var sizeValues: ?Array<Float64> = None
     private var sizeRange: (Float32, Float32) = (3.0, 14.0)
@@ -125,11 +158,12 @@ public class ScatterSeries <: Series {
                 continue
             }
             let pixel = projection.pixel(xs[i], ys[i])
-            canvas.marker(marker, pixel.x, pixel.y, markerSizeAt(i, baseSize, sizeBounds),
-                markerColorAt(i, baseColor, colorBounds), edge: edge)
+            canvas.marker(marker, pixel, markerSizeAt(i, baseSize, sizeBounds), markerColorAt(i, baseColor, colorBounds),
+                edge: edge)
         }
     }
 
+    /** Builds a marker swatch at the resolved base size and color, or none without a label. */
     public override func legend(theme: Theme): Array<LegendEntry> {
         if (label.isEmpty()) {
             return []
@@ -138,12 +172,13 @@ public class ScatterSeries <: Series {
         let glyphColor = resolveColor(theme)
         let glyphSize = size ?? theme.markerSize
         [LegendEntry(label, glyphColor) {
-            canvas, rect, _ => canvas.marker(glyph, rect.centerX(), rect.centerY(), glyphSize, glyphColor)
+            canvas, rect, _ => canvas.marker(glyph, Point(rect.centerX(), rect.centerY()), glyphSize, glyphColor)
         }]
     }
 
+    /** Returns the finite scatter sample nearest the pixel. */
     public override func hitTest(px: Float32, py: Float32, projection: Projection, theme: Theme): ?HitResult {
-        nearestPoint(xs, ys, px, py, projection, label, resolveColor(theme))
+        nearestPoint(xs, ys, Point(px, py), projection, HitStyle(label, resolveColor(theme)))
     }
 
     private func resolvedSizeBounds(): ?Bounds {
@@ -167,7 +202,7 @@ public class ScatterSeries <: Series {
         // Interpolate area, then take the root back to a radius.
         let lowArea = Float64(low) * Float64(low)
         let highArea = Float64(high) * Float64(high)
-        Float32(sqrt(lowArea + (highArea - lowArea) * clampUnitF(t)))
+        Float32(sqrt(lowArea + (highArea - lowArea) * clampUnitF64(t)))
     }
 
     private func markerColorAt(index: Int64, baseColor: Color, bounds: ?Bounds): Color {

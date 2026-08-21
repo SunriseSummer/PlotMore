@@ -2,7 +2,7 @@ package plot.series
 
 import std.collection.ArrayList
 import sdl.{Color, Pen, Point}
-import plot.canvas.Canvas
+import plot.canvas.{Canvas, TextOptions}
 import plot.core.{Bounds, Colormap, Colors, NumberFormat, PlotException, Projection, Theme, Ticks, isFinite}
 
 /**
@@ -75,6 +75,7 @@ public class ContourSeries <: Series {
      *
      * `f` is last so the call takes Cangjie's trailing-lambda form:
      * `ContourSeries.fromFunction(60, 60, xr, yr) { x, y => x * y }`. Set `label` on the result.
+     * Throws `PlotException` when either grid dimension is smaller than two.
      */
     public static func fromFunction(
         rows: Int64,
@@ -169,14 +170,15 @@ public class ContourSeries <: Series {
                 if (!labelled) {
                     // One label per level, on its first segment: labelling every segment would
                     // bury the field under text.
-                    canvas.textAnchored(NumberFormat.compact(all[i], maxDecimals: 2), p1.x, p1.y, color,
-                        size: theme.annotationSize)
+                    canvas.textAnchored(NumberFormat.compact(all[i], maxDecimals: 2), p1, color,
+                        options: TextOptions(size: theme.annotationSize))
                     labelled = true
                 }
             }
         }
     }
 
+    /** Builds a representative contour-line swatch, or no entry when this series has no label. */
     public override func legend(theme: Theme): Array<LegendEntry> {
         if (label.isEmpty()) {
             return []
@@ -195,8 +197,9 @@ public class ContourSeries <: Series {
             LegendEntry(label, outer) {
                 canvas, rect, _ =>
                     // Two nested arcs read as "contour" more clearly than a straight line.
-                    canvas.arc(rect.centerX(), rect.centerY(), rect.h * 0.32, 0.0, 6.28, Pen(width: width, color: inner))
-                    canvas.arc(rect.centerX(), rect.centerY(), rect.h * 0.62, 0.0, 6.28, Pen(width: width, color: outer))
+                    let center = Point(rect.centerX(), rect.centerY())
+                    canvas.arc(center, rect.h * 0.32, 0.0, 6.28, Pen(width: width, color: inner))
+                    canvas.arc(center, rect.h * 0.62, 0.0, 6.28, Pen(width: width, color: outer))
             }
         ]
     }
@@ -236,19 +239,7 @@ public class ContourSeries <: Series {
         if (!isFinite(bl) || !isFinite(br) || !isFinite(tr) || !isFinite(tl)) {
             return
         }
-        var code = 0
-        if (bl > level) {
-            code |= 1
-        }
-        if (br > level) {
-            code |= 2
-        }
-        if (tr > level) {
-            code |= 4
-        }
-        if (tl > level) {
-            code |= 8
-        }
+        let code = contourCellCode(bl, br, tr, tl, level)
         if (code == 0 || code == 15) {
             return
         }
@@ -257,40 +248,51 @@ public class ContourSeries <: Series {
         let y0 = sampleAt(yRange, row, rowCount)
         let y1 = sampleAt(yRange, row + 1, rowCount)
         // The crossing on each edge, by linear interpolation between its two corners.
-        let bottom = (interpolateAt(x0, x1, bl, br, level), y0)
-        let right = (x1, interpolateAt(y0, y1, br, tr, level))
-        let top = (interpolateAt(x0, x1, tl, tr, level), y1)
-        let left = (x0, interpolateAt(y0, y1, bl, tl, level))
+        let crossings = ContourCellCrossings(
+            (interpolateAt(x0, x1, bl, br, level), y0),
+            (x1, interpolateAt(y0, y1, br, tr, level)),
+            (interpolateAt(x0, x1, tl, tr, level), y1),
+            (x0, interpolateAt(y0, y1, bl, tl, level))
+        )
+        appendCellSegments(segments, code, (bl + br + tr + tl) / 4.0 > level, crossings)
+    }
+
+    private func appendCellSegments(
+        segments: ArrayList<(Float64, Float64, Float64, Float64)>,
+        code: Int64,
+        centerAbove: Bool,
+        crossings: ContourCellCrossings
+    ): Unit {
         match (code) {
-            case 1 => addSegment(segments, left, bottom)
-            case 2 => addSegment(segments, bottom, right)
-            case 3 => addSegment(segments, left, right)
-            case 4 => addSegment(segments, right, top)
+            case 1 => addSegment(segments, crossings.left, crossings.bottom)
+            case 2 => addSegment(segments, crossings.bottom, crossings.right)
+            case 3 => addSegment(segments, crossings.left, crossings.right)
+            case 4 => addSegment(segments, crossings.right, crossings.top)
             case 5 =>
                 // Saddle: the centre average decides which pair of crossings joins.
-                if ((bl + br + tr + tl) / 4.0 > level) {
-                    addSegment(segments, left, top)
-                    addSegment(segments, bottom, right)
+                if (centerAbove) {
+                    addSegment(segments, crossings.left, crossings.top)
+                    addSegment(segments, crossings.bottom, crossings.right)
                 } else {
-                    addSegment(segments, left, bottom)
-                    addSegment(segments, right, top)
+                    addSegment(segments, crossings.left, crossings.bottom)
+                    addSegment(segments, crossings.right, crossings.top)
                 }
-            case 6 => addSegment(segments, bottom, top)
-            case 7 => addSegment(segments, left, top)
-            case 8 => addSegment(segments, top, left)
-            case 9 => addSegment(segments, top, bottom)
+            case 6 => addSegment(segments, crossings.bottom, crossings.top)
+            case 7 => addSegment(segments, crossings.left, crossings.top)
+            case 8 => addSegment(segments, crossings.top, crossings.left)
+            case 9 => addSegment(segments, crossings.top, crossings.bottom)
             case 10 =>
-                if ((bl + br + tr + tl) / 4.0 > level) {
-                    addSegment(segments, bottom, left)
-                    addSegment(segments, top, right)
+                if (centerAbove) {
+                    addSegment(segments, crossings.bottom, crossings.left)
+                    addSegment(segments, crossings.top, crossings.right)
                 } else {
-                    addSegment(segments, bottom, right)
-                    addSegment(segments, top, left)
+                    addSegment(segments, crossings.bottom, crossings.right)
+                    addSegment(segments, crossings.top, crossings.left)
                 }
-            case 11 => addSegment(segments, top, right)
-            case 12 => addSegment(segments, right, left)
-            case 13 => addSegment(segments, right, bottom)
-            case 14 => addSegment(segments, bottom, left)
+            case 11 => addSegment(segments, crossings.top, crossings.right)
+            case 12 => addSegment(segments, crossings.right, crossings.left)
+            case 13 => addSegment(segments, crossings.right, crossings.bottom)
+            case 14 => addSegment(segments, crossings.bottom, crossings.left)
             case _ => () // 0 and 15 returned above; the match must still be exhaustive.
         }
     }
@@ -317,6 +319,37 @@ public class ContourSeries <: Series {
                 Colors.fade(base, 0.45 + 0.55 * Float64(index) / Float64(count - 1))
         }
     }
+}
+
+struct ContourCellCrossings {
+    let bottom: (Float64, Float64)
+    let right: (Float64, Float64)
+    let top: (Float64, Float64)
+    let left: (Float64, Float64)
+
+    init(bottom: (Float64, Float64), right: (Float64, Float64), top: (Float64, Float64), left: (Float64, Float64)) {
+        this.bottom = bottom
+        this.right = right
+        this.top = top
+        this.left = left
+    }
+}
+
+func contourCellCode(bl: Float64, br: Float64, tr: Float64, tl: Float64, level: Float64): Int64 {
+    var code: Int64 = 0
+    if (bl > level) {
+        code |= 1
+    }
+    if (br > level) {
+        code |= 2
+    }
+    if (tr > level) {
+        code |= 4
+    }
+    if (tl > level) {
+        code |= 8
+    }
+    code
 }
 
 /** The level crossing on an edge, by linear interpolation between the two corner values. */

@@ -6,6 +6,15 @@ func testProjection(): Projection {
     Projection(Rect(0.0, 0.0, 100.0, 100.0), LinearScale(Bounds(0.0, 10.0)), LinearScale(Bounds(0.0, 10.0)))
 }
 
+func rejectsInvalidConfiguration(action: () -> Unit): Bool {
+    try {
+        action()
+        false
+    } catch (_: PlotException) {
+        true
+    }
+}
+
 @Test
 func requireSameLengthNamesBothLengths(): Unit {
     try {
@@ -112,6 +121,21 @@ func lineSeriesLegendIsEmptyWithoutALabel(): Unit {
 }
 
 @Test
+func seriesOpacityRejectsValuesOutsideTheUnitInterval(): Unit {
+    let series = LineSeries([0.0], [0.0])
+
+    for (invalid in [-0.01, 1.01, Float64.NaN]) {
+        try {
+            series.opacity = invalid
+            @Fail("expected a PlotException for invalid opacity")
+        } catch (error: PlotException) {
+            @Expect(error.message.contains("opacity"))
+        }
+    }
+    @Expect(series.opacity, 1.0)
+}
+
+@Test
 func scatterSeriesRejectsMismatchedMappingArrays(): Unit {
     let series = ScatterSeries([1.0, 2.0], [1.0, 2.0])
 
@@ -127,6 +151,40 @@ func scatterSeriesRejectsMismatchedMappingArrays(): Unit {
     } catch (error: PlotException) {
         @Expect(error.message.contains("colorBy"))
     }
+}
+
+@Test
+func scatterSeriesRejectsANonPositiveExplicitMarkerSize(): Unit {
+    let series = ScatterSeries([1.0], [2.0])
+
+    try {
+        series.size = Some(0.0)
+        @Fail("expected a PlotException for a zero marker size")
+    } catch (error: PlotException) {
+        @Expect(error.message.contains("marker size"))
+    }
+    @Expect(series.size.isNone())
+}
+
+@Test
+func numericSeriesPropertiesEnforceTheirDocumentedDomains(): Unit {
+    let bar = BarSeries([1.0])
+    let box = BoxPlotSeries([[1.0, 2.0]])
+    let errorBar = ErrorBarSeries([1.0], [2.0])
+    let heatmap = HeatmapSeries([1.0], rows: 1, columns: 1)
+    let line = LineSeries([1.0], [2.0])
+    let step = StepSeries([1.0], [2.0])
+    let stem = StemSeries([1.0], [2.0])
+    let violin = ViolinSeries([[1.0, 2.0]])
+
+    @Expect(rejectsInvalidConfiguration({=> bar.bandFraction = 1.1}))
+    @Expect(rejectsInvalidConfiguration({=> box.whiskerRange = 0.0}))
+    @Expect(rejectsInvalidConfiguration({=> errorBar.barWidth = -1.0}))
+    @Expect(rejectsInvalidConfiguration({=> heatmap.valueDecimals = Some(-1)}))
+    @Expect(rejectsInvalidConfiguration({=> line.markerEvery = 0}))
+    @Expect(rejectsInvalidConfiguration({=> step.fillOpacity = Float64.NaN}))
+    @Expect(rejectsInvalidConfiguration({=> stem.markerSize = Some(0.0)}))
+    @Expect(rejectsInvalidConfiguration({=> violin.resolution = 1}))
 }
 
 @Test

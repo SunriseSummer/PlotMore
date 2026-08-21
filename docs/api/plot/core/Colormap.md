@@ -4,7 +4,7 @@
 
 `plot.core` 中的 public struct
 
-把 `0..1` 连续映射为颜色的色标，在锚点色停之间插值。经 [`sample`](#sample) 取色，用于热力图、等值线填充等一切按值取色的场景。
+将 `0..1` 连续映射为颜色的色图，并在相邻色停之间插值。通过 [`sample`](#sample) 取色，适用于热图、等值线等按数值着色的场景。
 
 ## 声明
 
@@ -47,7 +47,7 @@ main(): Unit {
 
 | 成员 | 说明 |
 |---|---|
-| [`init(stops: Array<Color>)`](#init) | 由锚点色停数组创建色标。 |
+| [`init(stops: Array<Color>)`](#init) | 由色停数组创建色图。 |
 
 **方法**
 
@@ -56,21 +56,21 @@ main(): Unit {
 | [`sample(t: Float64)`](#sample) | 返回 `t` 处的颜色；`t` 夹取到 `0..1`，在相邻色停之间插值。 |
 | [`sampleIn(value: Float64, domain: Bounds)`](#samplein) | 返回 `value` 在 `domain` 中所处位置对应的颜色；域外的值夹取到端点色。 |
 | [`ramp(count: Int64)`](#ramp) | 返回横跨色带的 `count` 个等距采样——用于构建查找纹理与图例。 |
-| [`reversed()`](#reversed) | 返回方向反转的色标。 |
-| [`static viridis()`](#viridis) | 感知均匀的蓝-绿-黄色标；顺序数据的安全默认。 |
-| [`static magma()`](#magma) | 感知均匀的黑-紫-白色标。 |
-| [`static plasma()`](#plasma) | 感知均匀的蓝-红-黄色标。 |
-| [`static inferno()`](#inferno) | 感知均匀的黑-红-黄色标。 |
-| [`static cividis()`](#cividis) | 感知均匀且对色觉缺陷友好的蓝-黄色标。 |
-| [`static coolWarm()`](#coolwarm) | 蓝-白-红发散色标，用于以零为中心的带符号数据。 |
-| [`static spectral()`](#spectral) | 红-黄-蓝发散色标。 |
+| [`reversed()`](#reversed) | 返回方向反转的色图。 |
+| [`static viridis()`](#viridis) | 感知均匀的蓝—绿—黄色图；适合顺序数据。 |
+| [`static magma()`](#magma) | 感知均匀的黑—紫—白色图。 |
+| [`static plasma()`](#plasma) | 感知均匀的蓝—红—黄色图。 |
+| [`static inferno()`](#inferno) | 感知均匀的黑—红—黄色图。 |
+| [`static cividis()`](#cividis) | 感知均匀且对色觉缺陷友好的蓝—黄色图。 |
+| [`static coolWarm()`](#coolwarm) | 蓝—白—红发散色图，适用于以零为中心的带符号数据。 |
+| [`static spectral()`](#spectral) | 红—黄—蓝发散色图。 |
 | [`static monochrome(base: Color)`](#monochrome) | 由 `base` 派生的单色调浅-深色带。 |
 
 ## 构造函数
 
 ### init
 
-由锚点色停数组创建色标。色停沿 `0..1` 等距分布，采样在相邻两停之间插值。
+由色停数组创建色图。色停沿 `0..1` 等距分布，采样时在相邻色停之间插值。
 
 ```cangjie
 public init(stops: Array<Color>)
@@ -88,7 +88,7 @@ public init(stops: Array<Color>)
 
 ### sample
 
-返回 `t` 处的颜色；`t` 夹取到 `0..1`，在相邻色停之间插值。NaN 按 0 处理并取低端色——被采到缺失值的色标应交回端点色停，而不是让整帧崩溃。
+返回 `t` 处的颜色。`t` 会限制在 `0..1`，并在相邻色停之间插值。NaN 按 0 处理并返回低端颜色。
 
 ```cangjie
 public func sample(t: Float64): Color
@@ -131,83 +131,83 @@ public func ramp(count: Int64): Array<Color>
 
 ### reversed
 
-返回方向反转的色标。原色带的高端成为新色带的低端。
+返回方向反转的色图，原色带的高端成为新色带的低端。
 
 ```cangjie
 public func reversed(): Colormap
 ```
 
-**返回值** `Colormap` — 色停顺序翻转的新色标。
+**返回值** `Colormap` — 色停顺序翻转的新色图。
 
 ### viridis
 
-感知均匀的蓝-绿-黄色标；顺序数据的安全默认。
+感知均匀的蓝—绿—黄色图，适合顺序数据。
 
 ```cangjie
 public static func viridis(): Colormap
 ```
 
-**返回值** `Colormap` — 十停色标，从 `#440154` 到 `#FDE725`。
+**返回值** `Colormap` — 包含十个色停的色图，从 `#440154` 到 `#FDE725`。
 
 ### magma
 
-感知均匀的黑-紫-白色标。
+感知均匀的黑—紫—白色图。
 
 ```cangjie
 public static func magma(): Colormap
 ```
 
-**返回值** `Colormap` — 十停色标。
+**返回值** `Colormap` — 包含十个色停的色图。
 
 ### plasma
 
-感知均匀的蓝-红-黄色标。
+感知均匀的蓝—红—黄色图。
 
 ```cangjie
 public static func plasma(): Colormap
 ```
 
-**返回值** `Colormap` — 十停色标。
+**返回值** `Colormap` — 包含十个色停的色图。
 
 ### inferno
 
-感知均匀的黑-红-黄色标。
+感知均匀的黑—红—黄色图。
 
 ```cangjie
 public static func inferno(): Colormap
 ```
 
-**返回值** `Colormap` — 十停色标。
+**返回值** `Colormap` — 包含十个色停的色图。
 
 ### cividis
 
-感知均匀且对色觉缺陷友好的蓝-黄色标。
+感知均匀且对色觉缺陷友好的蓝—黄色图。
 
 ```cangjie
 public static func cividis(): Colormap
 ```
 
-**返回值** `Colormap` — 十停色标。
+**返回值** `Colormap` — 包含十个色停的色图。
 
 ### coolWarm
 
-蓝-白-红发散色标，用于以零为中心的带符号数据。
+蓝—白—红发散色图，适用于以零为中心的带符号数据。
 
 ```cangjie
 public static func coolWarm(): Colormap
 ```
 
-**返回值** `Colormap` — 九停发散色标。
+**返回值** `Colormap` — 包含九个色停的发散色图。
 
 ### spectral
 
-红-黄-蓝发散色标。
+红—黄—蓝发散色图。
 
 ```cangjie
 public static func spectral(): Colormap
 ```
 
-**返回值** `Colormap` — 十停发散色标。
+**返回值** `Colormap` — 包含十个色停的发散色图。
 
 ### monochrome
 
@@ -221,11 +221,11 @@ public static func monochrome(base: Color): Colormap
 
 - `base`: `Color` — 色带的基准色。
 
-**返回值** `Colormap` — 四停单色色标。
+**返回值** `Colormap` — 包含四个色停的单色色图。
 
 ## 另请参阅
 
 - [`Palette`](Palette.md) — 离散的分类色。
-- [`Theme.colormap`](Theme.md#colormap) — 主题默认色标（`viridis()`）。
+- [`Theme.colormap`](Theme.md#colormap) — 主题默认色图（`viridis()`）。
 - [`HeatmapSeries`](../series/HeatmapSeries.md) — 按值取色的典型使用方。
-- [`ColorBar`](../axes/ColorBar.md) — 把色标绘制成图旁的颜色条。
+- [`ColorBar`](../axes/ColorBar.md) — 将色图绘制为图旁的颜色条。

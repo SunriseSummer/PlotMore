@@ -18,7 +18,7 @@ public abstract class Scale
 
 ## 说明
 
-标度只拥有变换的数据一侧；把 `0..1` 变成像素是 [`Projection`](Projection.md) 的职责——这正是同一条标度得以同时驱动面板、图例色块与颜色条的原因。[`normalize`](#normalize)、[`denormalize`](#denormalize)、[`ticks`](#ticks) 是抽象方法，由子类实现；其余开放方法给出线性几何下的默认行为，非线性标度按需覆盖（[`padBounds`](#padbounds)、[`zoomAround`](#zoomaround) 的说明解释了为什么这些操作长在标度上）。
+标度负责在数据值与归一化位置 `0..1` 之间转换；[`Projection`](Projection.md) 再将归一化位置映射为像素。因此，同一个标度可以用于面板、图例色块和颜色条。[`normalize`](#normalize)、[`denormalize`](#denormalize) 和 [`ticks`](#ticks) 由子类实现；其他开放方法提供线性标度的默认行为，非线性标度可按需覆盖。
 
 ## 示例
 
@@ -56,8 +56,8 @@ main(): Unit {
 | [`niceDomain()`](#nicedomain) | 返回向外圆整到整刻度的定义域；圆整无意义时原样返回。 |
 | [`padBounds(bounds: Bounds, fraction: Float64)`](#padbounds) | 把原始数据范围按其宽度的 `fraction` 向外留白，准备显示。 |
 | [`niceBounds(bounds: Bounds)`](#nicebounds) | 把原始数据范围向外圆整到整刻度，准备显示。 |
-| [`zoomAround(bounds: Bounds, pivot: Float64, factor: Float64)`](#zoomaround) | 返回以 `pivot` 为锚点缩放 `factor` 倍的 `bounds`，锚点保持在原归一化位置——滚轮缩放背后的变换。 |
-| [`panByFraction(bounds: Bounds, fraction: Float64)`](#panbyfraction) | 返回平移了可见宽度 `fraction` 倍的 `bounds`——拖拽平移背后的变换。 |
+| [`zoomAround(bounds: Bounds, pivot: Float64, factor: Float64)`](#zoomaround) | 以 `pivot` 为锚点缩放 `bounds`，并保持锚点的归一化位置。 |
+| [`panByFraction(bounds: Bounds, fraction: Float64)`](#panbyfraction) | 将 `bounds` 平移可见宽度的 `fraction` 倍。 |
 | [`accepts(value: Float64)`](#accepts) | 当标度完全能够表达 `value` 时返回 `true`（对数标度无法表达零）。 |
 
 **字段**
@@ -169,7 +169,7 @@ public open func niceBounds(bounds: Bounds): Bounds
 
 ### zoomAround
 
-返回以 `pivot` 为锚点缩放 `factor` 倍的 `bounds`，锚点保持在原归一化位置——滚轮缩放背后的变换。滚轮缩放必须让光标下的数据留在光标下；这件事与 `padBounds` 同理长在标度上：缩放原始区间只在轴成比例时才正确，对数轴必须在对数空间缩放，否则锚点漂移、范围还可能被推过零而被标度直接拒绝。
+以 `pivot` 为锚点将 `bounds` 缩放 `factor` 倍，并保持锚点的归一化位置。线性标度在线性空间缩放，对数标度在对数空间缩放，以避免锚点偏移或范围越过零。
 
 ```cangjie
 public open func zoomAround(bounds: Bounds, pivot: Float64, factor: Float64): Bounds
@@ -185,7 +185,7 @@ public open func zoomAround(bounds: Bounds, pivot: Float64, factor: Float64): Bo
 
 ### panByFraction
 
-返回平移了可见宽度 `fraction` 倍的 `bounds`——拖拽平移背后的变换。
+将 `bounds` 平移可见宽度的 `fraction` 倍。
 
 ```cangjie
 public open func panByFraction(bounds: Bounds, fraction: Float64): Bounds

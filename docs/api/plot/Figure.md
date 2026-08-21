@@ -14,9 +14,11 @@ public class Figure
 
 ## 说明
 
-面板网格有两种来源。未调用 [setGrid](#setgrid) 时为隐式网格：[addAxes](#addaxes)、[addPanel](#addpanel) 每次添加面板后，仅当现有网格容不下全部面板时才扩容，列数取平方不小于面板数的最小整数、行数向上取整，因此偏好横向排布——2 个面板并排为 1x2，4 个为 2x2，6 个为 2x3。扩容只增不减。显式调用 `setGrid` 后布局保持不变；仅当继续添加面板、显式网格已容不下时，才按上述隐式规则重新计算。
+未调用 [setGrid](#setgrid) 时，图形使用自动网格。添加面板后，只有现有网格容量不足时才扩容：列数取不小于面板数平方根的最小整数，行数向上取整。例如，2、4、6 个面板分别采用 1×2、2×2、2×3 网格。自动网格只扩展，不收缩。
 
-[draw](#draw) 是 [PlotWindow](PlotWindow.md) 窗口显示与 [FigureExport](FigureExport.md) 图像导出共用的唯一渲染入口——两者以不同矩形调用同一个函数，因此保存的文件与屏幕内容一致。
+调用 `setGrid` 后，显式网格保持不变；只有继续添加面板并超出容量时，才重新使用上述规则计算网格。
+
+[render](#render) 是 [PlotWindow](PlotWindow.md) 和 [FigureExport](FigureExport.md) 共用的渲染入口。两者使用不同的目标矩形，但绘制相同的图形内容。
 
 ## 示例
 
@@ -65,7 +67,7 @@ main(): Unit {
 | [`allPanels()`](#allpanels) | 按绘制顺序返回全部面板。 |
 | [`panelCount()`](#panelcount) | 返回当前的面板数量。 |
 | [`panelAt(...)`](#panelat) | 返回覆盖给定像素的面板；像素落在所有面板之外时返回 `None`。 |
-| [`draw(...)`](#draw) | 把整个图形渲染到给定矩形内。 |
+| [`render(...)`](#render) | 把整个图形渲染到给定矩形内。 |
 
 **字段**
 
@@ -121,7 +123,7 @@ public func addAxes(): Axes
 
 ### addPanel
 
-添加任意种类的面板并返回它。[PieAxes](axes/PieAxes.md)、[RadarAxes](axes/RadarAxes.md) 与 `Axes` 同样适用——[Panel](axes/Panel.md) 抽象正是为了让几何上毫无共性的面板共存于一个图形。
+添加任意 [`Panel`](axes/Panel.md) 并返回同一对象。适用于 `Axes`、[PieAxes](axes/PieAxes.md) 和 [RadarAxes](axes/RadarAxes.md)。
 
 ```cangjie
 public func addPanel(panel: Panel): Panel
@@ -148,7 +150,7 @@ public func setGrid(rows: Int64, columns: Int64): Unit
 
 **异常**
 
-- [`PlotException`](core/PlotException.md) — `rows` 或 `columns` 非正，或 `rows * columns` 小于已添加的面板数——静默丢弃面板比拒绝更糟。
+- [`PlotException`](core/PlotException.md) — `rows` 或 `columns` 非正，或 `rows * columns` 小于已添加的面板数。
 
 ### allPanels
 
@@ -172,7 +174,7 @@ public func panelCount(): Int64
 
 ### panelAt
 
-返回覆盖给定像素的面板；像素落在所有面板之外时返回 `None`。用于把鼠标事件路由到正确的面板；命中判定基于各面板最近一次 [draw](#draw) 时占据的矩形，因此首次绘制之前恒为 `None`。
+返回覆盖给定像素的面板；像素落在所有面板之外时返回 `None`。用于把鼠标事件路由到正确的面板；命中判定基于各面板最近一次 [render](#render) 时占据的矩形，因此首次绘制之前恒为 `None`。
 
 ```cangjie
 public func panelAt(px: Float32, py: Float32): ?Panel
@@ -185,12 +187,12 @@ public func panelAt(px: Float32, py: Float32): ?Panel
 
 **返回值** `?Panel` — 覆盖该像素的面板；无命中时为 `None`。
 
-### draw
+### render
 
 把整个图形渲染到给定矩形内。先以主题背景色填充 `rect`，居中绘制主/副标题，再把剩余区域按网格等分为单元格、逐行放入各面板。没有面板时只绘制背景与标题。
 
 ```cangjie
-public func draw(canvas: Canvas, rect: Rect): Unit
+public func render(canvas: Canvas, rect: Rect): Unit
 ```
 
 **参数**
@@ -205,7 +207,7 @@ public func draw(canvas: Canvas, rect: Rect): Unit
 绘制在图形顶部居中的主标题；为空则不绘制、不占位。以主题的标题字号加粗渲染。
 
 ```cangjie
-public var title: String = ""
+public mut prop title: String
 ```
 
 ### subtitle
@@ -213,7 +215,7 @@ public var title: String = ""
 主标题下方一行较小的副标题；为空则不绘制、不占位。以主题的副标题字号与弱化文字色渲染。
 
 ```cangjie
-public var subtitle: String = ""
+public mut prop subtitle: String
 ```
 
 ### theme
@@ -221,7 +223,7 @@ public var subtitle: String = ""
 全部面板共用的颜色、字号与调色板。默认取 [Theme](core/Theme.md) 的浅色预设 `Theme.light()`。
 
 ```cangjie
-public var theme: Theme = Theme.light()
+public mut prop theme: Theme
 ```
 
 ## 另请参阅

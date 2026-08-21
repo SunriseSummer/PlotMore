@@ -2,8 +2,14 @@ package plot.axes
 
 import std.collection.ArrayList
 import sdl.{Color, Pen, Point, Rect}
-import plot.canvas.{Canvas, HAlign, LineStyle, VAlign}
-import plot.core.{Colors, Projection, Theme}
+import plot.canvas.{Canvas, HAlign, LineStyle, TextOptions, VAlign}
+import plot.core.{Colors, Projection, Theme, maxF32, minF32}
+
+/** Text-note backdrop geometry and opacity. */
+const NOTE_PADDING_X: Float32 = 5.0
+const NOTE_PADDING_Y: Float32 = 3.0
+const NOTE_CORNER_RADIUS: Float32 = 4.0
+const NOTE_BACKGROUND_ALPHA: Float64 = 0.9
 
 /**
  * A marking drawn over the data — a threshold line, a highlighted interval, a label on a feature.
@@ -46,8 +52,8 @@ public class HorizontalLine <: Annotation {
         let path = ArrayList<Point>([Point(area.x, py), Point(area.right(), py)])
         canvas.styledPolyline(path, Pen(width: width, color: lineColor), style)
         if (!label.isEmpty()) {
-            canvas.textAnchored(label, area.right() - 6.0, py - 4.0, lineColor, size: theme.annotationSize,
-                hAlign: HAlign.Right, vAlign: VAlign.Bottom)
+            canvas.textAnchored(label, Point(area.right() - 6.0, py - 4.0), lineColor,
+                options: TextOptions(size: theme.annotationSize, hAlign: HAlign.Right, vAlign: VAlign.Bottom))
         }
     }
 }
@@ -82,8 +88,8 @@ public class VerticalLine <: Annotation {
         let path = ArrayList<Point>([Point(px, area.y), Point(px, area.bottom())])
         canvas.styledPolyline(path, Pen(width: width, color: lineColor), style)
         if (!label.isEmpty()) {
-            canvas.textAnchored(label, px + 5.0, area.y + 3.0, lineColor, size: theme.annotationSize,
-                hAlign: HAlign.Left, vAlign: VAlign.Top)
+            canvas.textAnchored(label, Point(px + 5.0, area.y + 3.0), lineColor,
+                options: TextOptions(size: theme.annotationSize, hAlign: HAlign.Left, vAlign: VAlign.Top))
         }
     }
 }
@@ -112,12 +118,12 @@ public class VerticalSpan <: Annotation {
         let x1 = projection.pixelX(from)
         let x2 = projection.pixelX(to)
         let left = minF32(x1, x2)
-        let right = maxOf(x1, x2)
+        let right = maxF32(x1, x2)
         let fill = Colors.fade(color ?? theme.accent, opacity)
         canvas.fillRect(Rect(left, area.y, right - left, area.h), fill)
         if (!label.isEmpty()) {
-            canvas.textAnchored(label, (left + right) / 2.0, area.y + 4.0, theme.mutedText, size: theme.annotationSize,
-                hAlign: HAlign.Center, vAlign: VAlign.Top)
+            canvas.textAnchored(label, Point((left + right) / 2.0, area.y + 4.0), theme.mutedText,
+                options: TextOptions(size: theme.annotationSize, hAlign: HAlign.Center, vAlign: VAlign.Top))
         }
     }
 }
@@ -143,7 +149,7 @@ public class HorizontalSpan <: Annotation {
         let y1 = projection.pixelY(from)
         let y2 = projection.pixelY(to)
         let top = minF32(y1, y2)
-        let bottom = maxOf(y1, y2)
+        let bottom = maxF32(y1, y2)
         canvas.fillRect(Rect(area.x, top, area.w, bottom - top), Colors.fade(color ?? theme.accent, opacity))
     }
 }
@@ -196,17 +202,11 @@ public class TextNote <: Annotation {
                 case Middle => py - h / 2.0
                 case Bottom => py - h
             }
-            canvas.fillRoundedRect(Rect(bx - 5.0, by - 3.0, w + 10.0, h + 6.0), 4.0, Colors.fade(theme.surface, 0.9))
+            canvas.fillRoundedRect(
+                Rect(bx - NOTE_PADDING_X, by - NOTE_PADDING_Y, w + NOTE_PADDING_X * 2.0, h + NOTE_PADDING_Y * 2.0),
+                NOTE_CORNER_RADIUS, Colors.fade(theme.surface, NOTE_BACKGROUND_ALPHA))
         }
-        canvas.textAnchored(content, px, py, color ?? theme.text, size: theme.annotationSize, hAlign: hAlign,
-            vAlign: vAlign)
-    }
-}
-
-func minF32(a: Float32, b: Float32): Float32 {
-    if (a < b) {
-        a
-    } else {
-        b
+        canvas.textAnchored(content, Point(px, py), color ?? theme.text,
+            options: TextOptions(size: theme.annotationSize, hAlign: hAlign, vAlign: vAlign))
     }
 }

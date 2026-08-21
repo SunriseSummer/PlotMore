@@ -3,7 +3,7 @@ package plot.series
 import std.collection.ArrayList
 import sdl.{Color, Pen, Point, Rect}
 import plot.canvas.Canvas
-import plot.core.{Bounds, Colors, Projection, Theme, isFinite}
+import plot.core.{Bounds, Colors, Projection, Theme, isFinite, maxF64, minF64}
 
 /**
  * A filled region between a series and a baseline, or between two series.
@@ -98,8 +98,8 @@ public class AreaSeries <: Series {
             if (!isFinite(xs[i]) || !isFinite(upper[i]) || !isFinite(lower[i])) {
                 continue
             }
-            let top = maxOf(upper[i], lower[i])
-            let bottom = minOf(upper[i], lower[i])
+            let top = maxF64(upper[i], lower[i])
+            let bottom = minF64(upper[i], lower[i])
             if (!seen) {
                 lowX = xs[i]
                 highX = xs[i]
@@ -107,10 +107,10 @@ public class AreaSeries <: Series {
                 highY = top
                 seen = true
             } else {
-                lowX = minOf(lowX, xs[i])
-                highX = maxOf(highX, xs[i])
-                lowY = minOf(lowY, bottom)
-                highY = maxOf(highY, top)
+                lowX = minF64(lowX, xs[i])
+                highX = maxF64(highX, xs[i])
+                lowY = minF64(lowY, bottom)
+                highY = maxF64(highY, top)
             }
         }
         if (seen) {
@@ -139,6 +139,7 @@ public class AreaSeries <: Series {
         flushRun(canvas, upperRun, lowerRun, fill, theme)
     }
 
+    /** Builds a translucent area swatch, or no entry when this series has no label. */
     public override func legend(theme: Theme): Array<LegendEntry> {
         if (label.isEmpty()) {
             return []
@@ -150,7 +151,7 @@ public class AreaSeries <: Series {
         [
             LegendEntry(label, fill) {
                 canvas, rect, _ =>
-                    canvas.fillRoundedRect(rect, 2.0, Colors.fade(fill, maxOf(alpha, 0.25)))
+                    canvas.fillRoundedRect(rect, 2.0, Colors.fade(fill, maxF64(alpha, 0.25)))
                     if (edged) {
                         canvas.line(rect.x, rect.y + 1.0, rect.right(), rect.y + 1.0, Pen(width: width, color: fill))
                     }
@@ -169,7 +170,7 @@ public class AreaSeries <: Series {
             return
         }
         canvas.fillBand(upperRun, lowerRun, Colors.fade(fill, fillOpacity), upperAlpha: 1.0,
-            lowerAlpha: Float32(fadeOpacity / maxOf(fillOpacity, 1.0e-6)))
+            lowerAlpha: Float32(fadeOpacity / maxF64(fillOpacity, 1.0e-6)))
         if (showEdge) {
             canvas.polyline(upperRun, Pen(width: edgeWidth ?? theme.lineWidth, color: fill))
         }

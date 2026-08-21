@@ -31,7 +31,7 @@ func figureGrowsItsImplicitGridToHoldEveryPanel(): Unit {
     @Expect(figure.panelCount(), 5)
     let canvas = headlessCanvas()
     try {
-        figure.draw(canvas, Rect(0.0, 0.0, 900.0, 700.0))
+        figure.render(canvas, Rect(0.0, 0.0, 900.0, 700.0))
         for (panel in figure.allPanels()) {
             @Expect(panel.frame().w > 0.0)
             @Expect(panel.frame().h > 0.0)
@@ -74,7 +74,7 @@ func figureGridPlacesPanelsRowByRow(): Unit {
 
     let canvas = headlessCanvas()
     try {
-        figure.draw(canvas, Rect(0.0, 0.0, 800.0, 600.0))
+        figure.render(canvas, Rect(0.0, 0.0, 800.0, 600.0))
         // Row-major fill: 0 and 1 share the top row, 2 and 3 the bottom.
         @Expect(first.frame().y, second.frame().y)
         @Expect(first.frame().x < second.frame().x)
@@ -92,13 +92,13 @@ func figureHeaderShrinksThePanelArea(): Unit {
     try {
         let bare = Figure()
         let bareAxes = bare.addAxes()
-        bare.draw(canvas, Rect(0.0, 0.0, 800.0, 600.0))
+        bare.render(canvas, Rect(0.0, 0.0, 800.0, 600.0))
         let bareHeight = bareAxes.frame().h
 
         let titled = Figure("A title")
         titled.subtitle = "and a subtitle"
         let titledAxes = titled.addAxes()
-        titled.draw(canvas, Rect(0.0, 0.0, 800.0, 600.0))
+        titled.render(canvas, Rect(0.0, 0.0, 800.0, 600.0))
 
         // The header must take real space, or it would overprint the top panel.
         @Expect(titledAxes.frame().h < bareHeight)
@@ -117,7 +117,7 @@ func figurePanelAtRoutesPixelsToTheRightPanel(): Unit {
 
     let canvas = headlessCanvas()
     try {
-        figure.draw(canvas, Rect(0.0, 0.0, 800.0, 600.0))
+        figure.render(canvas, Rect(0.0, 0.0, 800.0, 600.0))
         match (figure.panelAt(left.frame().centerX(), left.frame().centerY())) {
             case Some(panel) => @Expect(panel.frame().x, left.frame().x)
             case None => @Fail("expected the left panel")
@@ -135,11 +135,13 @@ func figurePanelAtRoutesPixelsToTheRightPanel(): Unit {
 
 @Test
 func figureWithNoPanelsStillDrawsItsBackground(): Unit {
+    let figure = Figure("empty")
     let canvas = headlessCanvas()
     try {
         // An empty figure is a legal intermediate state while a caller is assembling one.
-        Figure("empty").draw(canvas, Rect(0.0, 0.0, 400.0, 300.0))
-        @Expect(true)
+        figure.render(canvas, Rect(0.0, 0.0, 400.0, 300.0))
+        @Expect(figure.panelCount(), 0)
+        @Expect(!canvas.isClosed())
     } finally {
         canvas.close()
     }
@@ -155,7 +157,7 @@ func figureAcceptsMixedPanelKinds(): Unit {
     @Expect(figure.panelCount(), 2)
     let canvas = headlessCanvas()
     try {
-        figure.draw(canvas, Rect(0.0, 0.0, 900.0, 500.0))
+        figure.render(canvas, Rect(0.0, 0.0, 900.0, 500.0))
         for (panel in figure.allPanels()) {
             @Expect(panel.frame().w > 0.0)
         }
@@ -196,6 +198,17 @@ func isBmpPathSelectsTheFormat(): Unit {
 func fileNameOfExtractsTheLeaf(): Unit {
     @Expect(fileNameOf("C:\\out\\figure.png"), "figure.png")
     @Expect(fileNameOf("figure.png"), "figure.png")
+}
+
+@Test
+func temporaryBmpPathsAreUniqueWithinAProcess(): Unit {
+    let first = nextTemporaryBmpPath("figure.png")
+    let second = nextTemporaryBmpPath("figure.png")
+    let unique = first != second
+
+    @Expect(unique)
+    @Expect(first.startsWith("figure.png.capture."))
+    @Expect(first.endsWith(".tmp.bmp"))
 }
 
 @Test

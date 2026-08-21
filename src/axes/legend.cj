@@ -1,9 +1,9 @@
 package plot.axes
 
 import std.collection.ArrayList
-import sdl.{Pen, Rect}
-import plot.canvas.{Canvas, VAlign}
-import plot.core.{Colors, Theme}
+import sdl.{Pen, Point, Rect}
+import plot.canvas.{Canvas, TextOptions, VAlign}
+import plot.core.{Colors, Theme, maxF32}
 import plot.series.LegendEntry
 
 /** Where a legend sits relative to the plotting area. */
@@ -62,7 +62,7 @@ public class Legend {
         if (isHidden() || entries.size == 0) {
             return (0.0, 0.0)
         }
-        let lineHeight = maxOf(canvas.textHeight(size: theme.legendSize), SWATCH_HEIGHT)
+        let lineHeight = maxF32(canvas.textHeight(size: theme.legendSize), SWATCH_HEIGHT)
         if (isHorizontal()) {
             var width: Float32 = 0.0
             for (entry in entries) {
@@ -72,7 +72,7 @@ public class Legend {
         } else {
             var width: Float32 = 0.0
             for (entry in entries) {
-                width = maxOf(width, entryWidth(canvas, entry, theme))
+                width = maxF32(width, entryWidth(canvas, entry, theme))
             }
             let height = lineHeight * Float32(entries.size) + ENTRY_GAP * Float32(entries.size - 1)
             (width + LEGEND_PADDING * 2.0, height + LEGEND_PADDING * 2.0)
@@ -94,7 +94,7 @@ public class Legend {
         if (showBorder) {
             canvas.strokeRoundedRect(rect, theme.cornerRadius, Pen(width: 1.0, color: theme.border))
         }
-        let lineHeight = maxOf(canvas.textHeight(size: theme.legendSize), SWATCH_HEIGHT)
+        let lineHeight = maxF32(canvas.textHeight(size: theme.legendSize), SWATCH_HEIGHT)
         var cursorX = rect.x + LEGEND_PADDING
         var cursorY = rect.y + LEGEND_PADDING
         for (i in 0..entries.size) {
@@ -116,8 +116,8 @@ public class Legend {
             } else {
                 theme.text
             }
-            canvas.textAnchored(entry.label, cursorX + SWATCH_WIDTH + SWATCH_GAP, cursorY + lineHeight / 2.0, textColor,
-                size: theme.legendSize, vAlign: VAlign.Middle)
+            canvas.textAnchored(entry.label, Point(cursorX + SWATCH_WIDTH + SWATCH_GAP, cursorY + lineHeight / 2.0),
+                textColor, options: TextOptions(size: theme.legendSize, vAlign: VAlign.Middle))
             if (isHorizontal()) {
                 cursorX += width + ENTRY_GAP * 2.0
             } else {
@@ -166,12 +166,4 @@ public class Legend {
 
     // Per-entry hit rectangles from the last draw; rebuilt every frame because layout can move.
     private let hitRects = ArrayList<Rect>()
-}
-
-func maxOf(a: Float32, b: Float32): Float32 {
-    if (a > b) {
-        a
-    } else {
-        b
-    }
 }

@@ -12,13 +12,17 @@
 public class BoxPlotSeries <: Series
 ```
 
+## 配置校验
+
+`bandFraction` 与 `fillOpacity` 必须是有限的 `0..1` 值；`whiskerRange` 必须有限且为正，并在更新后重新计算摘要。违反约束立即抛出 [`PlotException`](../core/PlotException.md)。
+
 ## 继承
 
 - 父类型：[Series](Series.md)
 
 ## 说明
 
-- 每组的摘要在构造时按当前 `whiskerRange` 一次算好——每组一次而非每帧一次。这正是 [whiskerRange](#whiskerrange) 做成属性的原因：写入即触发重算。
+- 每组摘要在构造时按照当前 `whiskerRange` 计算；修改 [whiskerRange](#whiskerrange) 会立即重新计算，而不是在每帧绘制时计算。
 - 类别轴应设为 [CategoryScale](../core/CategoryScale.md)：第 `i` 组的箱位于数据坐标 `i`。
 
 ## 示例
@@ -196,10 +200,10 @@ public override func hitTest(px: Float32, py: Float32, projection: Projection, t
 
 ### bandFraction
 
-箱体占类别带的比例，`0..1`。默认 `0.5`，超出范围按边界处理。
+箱体占类别带的比例，`0..1`。默认 `0.5`；超出范围或非有限值时抛出 `PlotException`。
 
 ```cangjie
-public var bandFraction: Float64 = 0.5
+public mut prop bandFraction: Float64
 ```
 
 ### showOutliers
@@ -231,7 +235,7 @@ public var showMean: Bool = false
 箱体填充的不透明度，`0..1`。默认 `0.45`。
 
 ```cangjie
-public var fillOpacity: Float64 = 0.45
+public mut prop fillOpacity: Float64
 ```
 
 ### colorByGroup

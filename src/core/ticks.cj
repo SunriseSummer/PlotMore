@@ -4,7 +4,9 @@ import std.collection.ArrayList
 import std.math.{abs, ceil, floor, log10, pow}
 
 /** 2^53: where Float64 stops resolving consecutive integers, and so where tick multiples stop meaning anything. */
-const EXACT_INTEGER: Float64 = 9.007199254740992e15
+const EXACT_INTEGER: UInt64 = 1u64 << 53
+const TICK_EPSILON: Float64 = 1.0e-9
+const MAX_TICK_COUNT: Float64 = 10000.0
 
 /**
  * One axis tick: where it sits in data space, what it is labelled, and whether it carries a label
@@ -130,24 +132,27 @@ public class Ticks {
                 result.add(Tick(base, NumberFormat.power10(exp)))
             }
             if (minorTicks && decades <= 3) {
-                var multiple = 2
-                while (multiple <= 9) {
-                    let value = base * Float64(multiple)
-                    if (value >= bounds.low && value <= bounds.high) {
-                        // Only 2 and 5 get labels: nine labels per decade collide at any sane width.
-                        let label = if (decades <= 2 && (multiple == 2 || multiple == 5)) {
-                            NumberFormat.compact(value)
-                        } else {
-                            ""
-                        }
-                        result.add(Tick(value, label, major: false))
-                    }
-                    multiple += 1
-                }
+                appendLogMinorTicks(result, bounds, base, decades)
             }
             exp += 1
         }
         result.toArray()
+    }
+
+    private static func appendLogMinorTicks(result: ArrayList<Tick>, bounds: Bounds, base: Float64, decades: Int64): Unit {
+        for (multiple in 2..=9) {
+            let value = base * Float64(multiple)
+            if (value < bounds.low || value > bounds.high) {
+                continue
+            }
+            // Only 2 and 5 get labels: nine labels per decade collide at any sane width.
+            let label = if (decades <= 2 && (multiple == 2 || multiple == 5)) {
+                NumberFormat.compact(value)
+            } else {
+                ""
+            }
+            result.add(Tick(value, label, major: false))
+        }
     }
 
     /**
@@ -173,32 +178,32 @@ public class Ticks {
         if (!isFinite(step) || step <= 0.0) {
             return result.toArray()
         }
-        let first = ceil(bounds.low / step - 1.0e-9)
-        let last = floor(bounds.high / step + 1.0e-9)
+        let first = ceil(bounds.low / step - TICK_EPSILON)
+        let last = floor(bounds.high / step + TICK_EPSILON)
         // Everything is bounded in float space before any conversion: Int64() traps on a non-finite
         // or out-of-range cast, so bounds reaching infinity — which padding a range that already
         // spans most of Float64 produces — would escape as an OverflowException rather than as the
         // empty tick list this guard is here to return. Past EXACT_INTEGER a Float64 no longer
         // resolves consecutive integers, so a tick multiple has no meaning there either.
-        if (!isFinite(first) || !isFinite(last) || abs(first) > EXACT_INTEGER) {
+        if (!isFinite(first) || !isFinite(last) || abs(first) > Float64(EXACT_INTEGER)) {
             return result.toArray()
         }
         let count = last - first
-        if (count < 0.0 || count > 10000.0) {
+        if (count < 0.0 || count > MAX_TICK_COUNT) {
             return result.toArray()
         }
         let firstMultiple = Int64(first)
         for (i in 0..=Int64(count)) {
             let multiple = firstMultiple + i
             let value = Float64(multiple) * step
-            // Snap the zero crossing: 3*0.1 is 0.30000000000000004, and an axis labelled
-            // "0.30000000000000004" is a bug the user sees.
-            let snapped = if (abs(value) < step * 1.0e-9) {
+            // Snap the zero crossing: repeated decimal steps accumulate a binary rounding tail,
+            // and exposing that representation artifact in an axis label is a user-visible bug.
+            let snapped = if (abs(value) < step * TICK_EPSILON) {
                 0.0
             } else {
                 value
             }
-            if (snapped >= bounds.low - step * 1.0e-9 && snapped <= bounds.high + step * 1.0e-9) {
+            if (snapped >= bounds.low - step * TICK_EPSILON && snapped <= bounds.high + step * TICK_EPSILON) {
                 result.add((multiple, snapped))
             }
         }

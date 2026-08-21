@@ -79,14 +79,46 @@ public struct HitResult {
  * rather than something every caller restates.
  */
 public abstract class Series {
+    private var labelValue: String = ""
+    private var visibleValue: Bool = true
+    private var opacityValue: Float64 = 1.0
+
     /** The legend label. An empty label keeps the series out of the legend. */
-    public var label: String = ""
+    public mut prop label: String {
+        get() {
+            labelValue
+        }
+        set(value) {
+            labelValue = value
+        }
+    }
 
     /** When false the series is skipped entirely — drawing, autoscale, legend, and hit tests. */
-    public var visible: Bool = true
+    public mut prop visible: Bool {
+        get() {
+            visibleValue
+        }
+        set(value) {
+            visibleValue = value
+        }
+    }
 
-    /** Opacity multiplier applied on top of the resolved colour, `0..1`. */
-    public var opacity: Float64 = 1.0
+    /**
+     * Opacity multiplier applied on top of the resolved colour, `0..1`.
+     * Throws `PlotException` when assigned a non-finite or out-of-range value.
+     */
+    public mut prop opacity: Float64 {
+        get() {
+            opacityValue
+        }
+        /** Throws `PlotException` when `value` is non-finite or outside `0..1`. */
+        set(value) {
+            if (!isFinite(value) || value < 0.0 || value > 1.0) {
+                throw PlotException("Series opacity must be finite and within 0..1; got ${value}.")
+            }
+            opacityValue = value
+        }
+    }
 
     // An explicit colour overrides the palette; None defers to `paletteIndex`.
     protected var explicitColor: ?Color = None
@@ -148,11 +180,7 @@ public abstract class Series {
      * The nearest data point to a pixel, or `None` when this series has nothing near it. The
      * default finds nothing; series with discrete points override it.
      */
-    public open func hitTest(px: Float32, py: Float32, projection: Projection, theme: Theme): ?HitResult {
-        let _ = px
-        let _ = py
-        let _ = projection
-        let _ = theme
+    public open func hitTest(_: Float32, _: Float32, _: Projection, _: Theme): ?HitResult {
         None
     }
 
@@ -166,6 +194,19 @@ public abstract class Series {
             base
         } else {
             Colors.fade(base, opacity * Float64(base.a) / 255.0)
+        }
+    }
+
+    /* Resolves per-group styling while preserving an explicitly pinned series colour. */
+    protected func resolveGroupColor(index: Int64, theme: Theme, colorByGroup: Bool): Color {
+        match (color()) {
+            case Some(fixed) => fixed
+            case None =>
+                if (colorByGroup) {
+                    theme.palette.at(index)
+                } else {
+                    theme.palette.at(indexInPalette())
+                }
         }
     }
 }
@@ -225,6 +266,17 @@ public func pairedBounds(xs: Array<Float64>, ys: Array<Float64>): ?(Bounds, Boun
         Some((Bounds(lowX, highX), Bounds(lowY, highY)))
     } else {
         None
+    }
+}
+
+func pairedBoundsIncludingBaseline(xs: Array<Float64>, ys: Array<Float64>, baseline: ?Float64): ?(Bounds, Bounds) {
+    match (pairedBounds(xs, ys)) {
+        case Some((bx, by)) => match (baseline) {
+            // A fill or stem baseline is part of the drawn extent, so autoscale must include it.
+            case Some(value) => Some((bx, by.union(Bounds.of(value, value))))
+            case None => Some((bx, by))
+        }
+        case None => None
     }
 }
 

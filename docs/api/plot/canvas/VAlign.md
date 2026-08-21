@@ -4,7 +4,7 @@
 
 `plot.canvas` 中的 public enum
 
-文本的垂直锚定方式：锚点落在文本的顶缘、垂直中心或底缘。供 [Canvas.textAnchored](Canvas.md#textanchored) 的 `vAlign` 参数使用。
+文本的垂直锚定方式：锚点落在文本的顶缘、垂直中心或底缘。通过 [TextOptions](TextOptions.md) 的 `vAlign` 字段传给 [Canvas.textAnchored](Canvas.md#textanchored)。
 
 ## 声明
 
@@ -47,4 +47,5 @@ main(): Unit {
 ## 另请参阅
 
 - [`Canvas.textAnchored`](Canvas.md#textanchored) — 按对齐方式锚定绘制文本
+- [`TextOptions`](TextOptions.md) — 持有此对齐方式的文本选项
 - [`HAlign`](HAlign.md) — 水平锚定方式

@@ -1,0 +1,9 @@
+[package]
+cjc-version = "1.0.5"
+name = "plot_example_mixed"
+version = "0.1.0"
+output-type = "executable"
+description = "Standalone PlotMore mixed example."
+
+[dependencies]
+plot = { path = "../.." }

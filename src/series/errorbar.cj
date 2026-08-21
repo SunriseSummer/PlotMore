@@ -3,7 +3,8 @@ package plot.series
 import std.collection.ArrayList
 import sdl.{Pen, Point}
 import plot.canvas.{Canvas, LineStyle, MarkerStyle}
-import plot.core.{Bounds, PlotException, Projection, Theme, isFinite}
+import plot.core.{Bounds, PlotException, Projection, Theme, absF64, isFinite, maxF64, minF64}
+import plot.core.{requireNonNegativeF32, requirePositiveF32}
 
 /**
  * Points with uncertainty bars in y, x, or both.
@@ -25,24 +26,75 @@ public class ErrorBarSeries <: Series {
     private var yHigh: ?Array<Float64> = None
     private var xLow: ?Array<Float64> = None
     private var xHigh: ?Array<Float64> = None
+    private var markerSizeValue: ?Float32 = None
+    private var barWidthValue: Float32 = 1.3
+    private var capSizeValue: Float32 = 4.0
+    private var markerValue: MarkerStyle = MarkerStyle.Circle
+    private var connectValue: Bool = false
+    private var lineStyleValue: LineStyle = LineStyle.Solid
 
     /** The glyph at each point. */
-    public var marker: MarkerStyle = MarkerStyle.Circle
+    public mut prop marker: MarkerStyle {
+        get() {
+            markerValue
+        }
+        set(value) {
+            markerValue = value
+        }
+    }
 
     /** Marker radius; `None` follows `theme.markerSize`. */
-    public var markerSize: ?Float32 = None
+    public mut prop markerSize: ?Float32 {
+        get() {
+            markerSizeValue
+        }
+        set(value) {
+            markerSizeValue = match (value) {
+                case Some(size) => Some(requirePositiveF32("Error bar markerSize", size))
+                case None => None
+            }
+        }
+    }
 
     /** Bar line width in logical pixels. */
-    public var barWidth: Float32 = 1.3
+    public mut prop barWidth: Float32 {
+        get() {
+            barWidthValue
+        }
+        set(value) {
+            barWidthValue = requirePositiveF32("Error bar barWidth", value)
+        }
+    }
 
     /** Half-length of the perpendicular cap at each bar end, in pixels. Zero draws no cap. */
-    public var capSize: Float32 = 4.0
+    public mut prop capSize: Float32 {
+        get() {
+            capSizeValue
+        }
+        set(value) {
+            capSizeValue = requireNonNegativeF32("Error bar capSize", value)
+        }
+    }
 
     /** Connects the points with a line as well as marking them. */
-    public var connect: Bool = false
+    public mut prop connect: Bool {
+        get() {
+            connectValue
+        }
+        set(value) {
+            connectValue = value
+        }
+    }
 
     /** Style of the connecting line, when `connect` is on. */
-    public var lineStyle: LineStyle = LineStyle.Solid
+    public mut prop lineStyle: LineStyle {
+        get() {
+            lineStyleValue
+        }
+        set(value) {
+            lineStyleValue = value
+        }
+    }
 
     /**
      * Throws `PlotException` when `xs` and `ys` differ in length.
@@ -123,10 +175,10 @@ public class ErrorBarSeries <: Series {
                 highY = y1
                 seen = true
             } else {
-                lowX = minOf(lowX, x0)
-                highX = maxOf(highX, x1)
-                lowY = minOf(lowY, y0)
-                highY = maxOf(highY, y1)
+                lowX = minF64(lowX, x0)
+                highX = maxF64(highX, x1)
+                lowY = minF64(lowY, y0)
+                highY = maxF64(highY, y1)
             }
         }
         if (seen) {
@@ -149,11 +201,12 @@ public class ErrorBarSeries <: Series {
             let center = projection.pixel(xs[i], ys[i])
             drawYBar(canvas, projection, i, center, pen)
             drawXBar(canvas, projection, i, center, pen)
-            canvas.marker(marker, center.x, center.y, markerSize ?? theme.markerSize, color,
+            canvas.marker(marker, center, markerSize ?? theme.markerSize, color,
                 edge: Some(Pen(width: 1.0, color: theme.panel)))
         }
     }
 
+    /** Builds an error-bar and optional marker swatch, or no entry when this series has no label. */
     public override func legend(theme: Theme): Array<LegendEntry> {
         if (label.isEmpty()) {
             return []
@@ -169,13 +222,14 @@ public class ErrorBarSeries <: Series {
                     canvas.line(cx, rect.y, cx, rect.bottom(), pen)
                     canvas.line(cx - 3.0, rect.y, cx + 3.0, rect.y, pen)
                     canvas.line(cx - 3.0, rect.bottom(), cx + 3.0, rect.bottom(), pen)
-                    canvas.marker(glyph, cx, rect.centerY(), size, color)
+                    canvas.marker(glyph, Point(cx, rect.centerY()), size, color)
             }
         ]
     }
 
+    /** Returns the data point nearest the pixel, independent of its error extents. */
     public override func hitTest(px: Float32, py: Float32, projection: Projection, theme: Theme): ?HitResult {
-        nearestPoint(xs, ys, px, py, projection, label, resolveColor(theme))
+        nearestPoint(xs, ys, Point(px, py), projection, HitStyle(label, resolveColor(theme)))
     }
 
     private func drawYBar(canvas: Canvas, projection: Projection, index: Int64, center: Point, pen: Pen): Unit {
@@ -217,22 +271,15 @@ public class ErrorBarSeries <: Series {
     // A missing or non-finite error is no error, not a NaN bar.
     private func errorAt(source: ?Array<Float64>, index: Int64): Float64 {
         match (source) {
-            case Some(values) where isFinite(values[index]) => absOf(values[index])
+            case Some(values) where isFinite(values[index]) => absF64(values[index])
             case _ => 0.0
         }
     }
 
+    /* Throws `PlotException` when an error array cannot align one-to-one with the points. */
     private func requireMatching(values: Array<Float64>, context: String): Unit {
         if (values.size != xs.size) {
             throw PlotException("${context} needs ${xs.size} values to match the points; got ${values.size}.")
         }
-    }
-}
-
-func absOf(value: Float64): Float64 {
-    if (value < 0.0) {
-        -value
-    } else {
-        value
     }
 }

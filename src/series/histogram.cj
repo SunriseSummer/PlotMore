@@ -1,8 +1,8 @@
 package plot.series
 
 import sdl.{Pen, Rect}
-import plot.canvas.Canvas
-import plot.core.{Bounds, Colors, PlotException, Projection, Theme}
+import plot.canvas.{Canvas, CornerRadii}
+import plot.core.{Bounds, Colors, PlotException, Projection, Theme, clampUnitF64, minF32}
 
 /** What a histogram's bar heights mean. */
 public enum HistogramNorm {
@@ -132,7 +132,7 @@ public class HistogramSeries <: Series {
         }
         let fill = Colors.fade(resolveColor(theme), fillOpacity * opacity)
         let binWidth = bounds.span() / Float64(binCount)
-        let gap = binWidth * clampUnitF(barGap) / 2.0
+        let gap = binWidth * clampUnitF64(barGap) / 2.0
         let baseY = projection.pixelY(0.0)
         let barHeights = heights()
         for (i in 0..binCount) {
@@ -146,10 +146,9 @@ public class HistogramSeries <: Series {
             if (rect.w <= 0.0 || rect.h <= 0.0) {
                 continue
             }
-            let radius = minOfF(cornerRadius, minOfF(rect.w, rect.h) / 2.0)
+            let radius = minF32(cornerRadius, minF32(rect.w, rect.h) / 2.0)
             if (radius > 0.5) {
-                canvas.fillPerCornerRect(rect, fill, topLeft: radius, topRight: radius, bottomRight: 0.0,
-                    bottomLeft: 0.0)
+                canvas.fillPerCornerRect(rect, fill, CornerRadii(topLeft: radius, topRight: radius))
             } else {
                 canvas.fillRect(rect, fill)
             }
@@ -159,6 +158,7 @@ public class HistogramSeries <: Series {
         }
     }
 
+    /** Builds a filled-bin swatch, or no entry when this series has no label. */
     public override func legend(theme: Theme): Array<LegendEntry> {
         if (label.isEmpty()) {
             return []

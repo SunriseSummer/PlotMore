@@ -230,11 +230,12 @@ func colormapSampleInToleratesANonFiniteValue(): Unit {
     let ramp = Colormap.viridis()
     let domain = Bounds(0.0, 100.0)
 
-    // None of these may throw; each is a value a real field can hold.
-    let _ = ramp.sampleIn(Float64.NaN, domain)
-    let _ = ramp.sampleIn(Float64.Inf, domain)
-    let _ = ramp.sampleIn(-Float64.Inf, domain)
-    @Expect(true)
+    // Missing and negative-infinite values map low; positive infinity maps high.
+    let low = ramp.sample(0.0)
+    let high = ramp.sample(1.0)
+    @Expect(ramp.sampleIn(Float64.NaN, domain).r, low.r)
+    @Expect(ramp.sampleIn(Float64.Inf, domain).r, high.r)
+    @Expect(ramp.sampleIn(-Float64.Inf, domain).r, low.r)
 }
 
 @Test

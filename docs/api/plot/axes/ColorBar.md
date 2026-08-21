@@ -4,7 +4,7 @@
 
 `plot.axes` 中的 public class
 
-连续颜色标度的图例：色带本身，加一条带标签的数值轴。热力图或按值着色的散点没有它便无法解读——颜色承载着数值，面板上没有其他元素说明颜色的含义。
+连续颜色映射的图例，由色带和带标签的数值轴组成。热图、等高线和按值着色的散点可用它说明颜色与数值的对应关系。
 
 ## 声明
 
@@ -14,7 +14,7 @@ public class ColorBar
 
 ## 说明
 
-色带以 [`resolution`](#resolution) 个堆叠条带绘制：单一渐变绘制原语只能在两种颜色之间插值，而[色标](../core/Colormap.md)是多停靠点的颜色曲线，细分条带才能忠实呈现它。竖直颜色条的数值自下而上增长，与它通常紧邻的 y 轴方向一致；水平颜色条自左向右增长。
+色带由 [`resolution`](#resolution) 个条带组成。单次渐变只能在两种颜色之间插值，因此需要细分条带来呈现包含多个色停的[色图](../core/Colormap.md)。竖直颜色条的数值自下而上增加，水平颜色条的数值自左向右增加。
 
 刻度由 [Ticks.linear](../core/Ticks.md#linear) 按 [`tickTarget`](#ticktarget) 生成，数量只是近似目标。给 [Axes.setColorBar](Axes.md#setcolorbar) 传入颜色条后，面板会按 [`extent`](#extent) 预留空间并自动完成绘制，[HeatmapSeries](../series/HeatmapSeries.md) 是最常见的搭配。
 
@@ -45,7 +45,7 @@ main(): Unit {
 
 | 成员 | 说明 |
 |---|---|
-| [`init(range: Bounds, map: Colormap)`](#init) | 按数值区间与色标创建颜色条。 |
+| [`init(range: Bounds, map: Colormap)`](#init) | 按数值区间和色图创建颜色条。 |
 
 **方法**
 
@@ -69,7 +69,7 @@ main(): Unit {
 
 ### init
 
-按数值区间与色标创建颜色条。区间与色标此后不可更换；外观相关字段仍可随时调整。
+按数值区间和色图创建颜色条。区间与色图构造后不可更换；外观字段仍可调整。
 
 ```cangjie
 public init(range: Bounds, map: Colormap)
@@ -78,7 +78,7 @@ public init(range: Bounds, map: Colormap)
 **参数**
 
 - `range`: [`Bounds`](../core/Bounds.md) — 色带两端对应的数值区间。
-- `map`: [`Colormap`](../core/Colormap.md) — 采样出色带的连续色标。
+- `map`: [`Colormap`](../core/Colormap.md) — 用于生成色带的连续色图。
 
 ## 方法
 

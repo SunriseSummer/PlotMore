@@ -89,7 +89,7 @@ func filteredBytesWrapInsteadOfGoingNegative(): Unit {
     let src: Array<UInt8> = [200, 0, 0, 0, 10, 0, 0, 0]
 
     // Sub at byte 4 computes 10 - 200 = -190, which has to land as 66.
-    @Expect(filteredByte(FILTER_SUB, src, 0, 4, 8, false), 66)
+    @Expect(filteredByte(FILTER_SUB, FilterContext(src, 0, 8, false), 4), 66)
 }
 
 @Test

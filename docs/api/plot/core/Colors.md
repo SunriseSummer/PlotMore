@@ -201,5 +201,5 @@ public static func contrastText(background: Color): Color
 ## 另请参阅
 
 - [`Palette`](Palette.md) — 预设的分类调色板。
-- [`Colormap`](Colormap.md) — 连续色标。
+- [`Colormap`](Colormap.md) — 连续色图。
 - [`Theme`](Theme.md) — 图形层面的颜色配置。

@@ -4,7 +4,7 @@
 
 `plot.image` 中的 public class
 
-读取 `sdl` 渲染器截屏所用的规范 BGR(A) BMP，并转换为 RGBA 图像。它只处理未压缩的 24 位与 32 位形态；`renderer.captureBmp` 只会产出这些形态，而这正是 PNG 导出路径（[FigureExport](../FigureExport.md)）需要读回的全部。
+读取 `sdl` 渲染器捕获的 BGR(A) BMP，并转换为 RGBA 图像。仅支持 `renderer.captureBmp` 生成的未压缩 24 位和 32 位格式，满足 [FigureExport](../FigureExport.md) 的 PNG 导出需求。
 
 ## 声明
 

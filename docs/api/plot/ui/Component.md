@@ -20,7 +20,7 @@ public abstract class Component
 
 窗口每帧的组件流程：跳过 `visible` 为 `false` 的组件；调用 [measure](#measure)，宽或高不大于 0 的组件本帧不停靠、不绘制；按 [placement](#placement) 计算停靠矩形，同一槽位的多个组件按添加顺序依次堆叠；最后调用 [draw](#draw)。子类必须实现 `measure` 与 `draw`，可按需覆写 `placement` 与 [handle](#handle)；`draw` 中应调用 [setFrame](#setframe) 记录停靠矩形，[frame](#frame) 与 [containsPixel](#containspixel) 才能给出正确结果。
 
-关于签名中的外部类型：`Size`、`Rect` 由 [plot.core](../core/index.md) 再导出，正常导入即可；而 `handle` 的事件类型 `UiEvent`（及其中的 `MouseButton`）来自底层 sdl 库，plot.core **不**再导出它们——覆写 `handle` 或直接调用事件入口的工程，需要直接依赖 sdl 才能写出 `UiEvent` 这个类型名。通常无须如此：`PlotWindow` 负责构造并路由全部事件，多数用户从不亲手构造一个 `UiEvent`。
+`Size` 和 `Rect` 由 [plot.core](../core/index.md) 再导出。`handle` 使用的 `UiEvent` 和 `MouseButton` 来自 `sdl`，未由 `plot.core` 再导出。覆写 `handle` 或直接调用事件入口时，工程需要显式依赖 `sdl`；通常由 `PlotWindow` 负责构造和路由事件。
 
 ## 示例
 
@@ -181,7 +181,7 @@ protected func setFrame(rect: Rect): Unit
 组件是否绘制并接收事件。为 `false` 时窗口整帧跳过它，[containsPixel](#containspixel) 恒为 `false`。
 
 ```cangjie
-public var visible: Bool = true
+public mut prop visible: Bool
 ```
 
 ### lastFrame

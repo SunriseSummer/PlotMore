@@ -4,7 +4,7 @@
 
 `plot.series` 中的 public class
 
-把一份样本按等宽分箱统计并绘制的直方图系列。分箱数默认由 Freedman-Diaconis 规则给出（见 [Stats.suggestBinCount](Stats.md#suggestbincount)）而非固定值——分箱宽度决定直方图看起来在说什么，固定值会把一份数据切碎、把另一份摊平。比较多份分布时请显式传入 `bins`，让它们共享同一分箱。
+将样本按等宽区间统计并绘制为直方图。默认分箱数由 Freedman-Diaconis 规则计算，见 [Stats.suggestBinCount](Stats.md#suggestbincount)。分箱宽度会影响分布形状；比较多组分布时，应显式传入相同的 `bins` 和范围。
 
 ## 声明
 

@@ -10,4 +10,4 @@
 public const WEDGE_EDGE_WIDTH: Float32 = 1.2
 ```
 
-扇形填充本身是硬边三角形条带，唯一的抗锯齿来自整帧的超采样合成；用羽化笔画按此宽度沿边界重描，扇形外缘才读作平滑曲线——见 `Canvas.fillWedge` 的 `smoothEdge` 参数（半透明填充自动跳过重描）。
+`Canvas.fillWedge` 在 `smoothEdge` 开启时，使用该宽度的羽化描边减轻扇形边缘锯齿。半透明填充会跳过描边，避免边缘颜色重复叠加。

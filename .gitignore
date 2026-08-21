@@ -2,6 +2,7 @@ target/
 **/target/
 __pycache__/
 .todo/
+.codegraph/
 .agents/
 .claude/
 .idea/

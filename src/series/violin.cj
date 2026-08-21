@@ -3,7 +3,16 @@ package plot.series
 import std.collection.ArrayList
 import sdl.{Color, Pen, Point}
 import plot.canvas.{Canvas, MarkerStyle}
-import plot.core.{Bounds, Colors, PlotException, Projection, Theme}
+import plot.core.{Bounds, Colors, PlotException, Projection, Theme, clampUnitF64, isFinite}
+import plot.core.{requirePositiveInt64, requireUnitInterval}
+
+const VIOLIN_EDGE_WIDTH: Float32 = 1.3
+const LEGEND_RADIUS: Float32 = 4.0
+const LEGEND_ALPHA: Float64 = 0.4
+const INNER_BOX_WIDTH: Float32 = 5.0
+const INNER_BOX_DARKEN: Float64 = 0.35
+const INNER_WHISKER_WIDTH: Float32 = 1.2
+const MEDIAN_MARKER_SIZE: Float32 = 2.8
 
 /**
  * Violin plots: a kernel density estimate mirrored about each category position.
@@ -22,15 +31,57 @@ public class ViolinSeries <: Series {
     private let groups: Array<Array<Float64>>
     private let summaries = ArrayList<BoxStats>()
     private let ranges = ArrayList<Bounds>()
+    private var bandFractionValue: Float64 = 0.8
+    private var resolutionValue: Int64 = 96
+    private var bandwidthValue: ?Float64 = None
+    private var fillOpacityValue: Float64 = 0.4
 
     /** Fraction of the category band a full-width violin occupies, `0..1`. */
-    public var bandFraction: Float64 = 0.8
+    public mut prop bandFraction: Float64 {
+        get() {
+            bandFractionValue
+        }
+        set(value) {
+            bandFractionValue = requireUnitInterval("Violin bandFraction", value)
+        }
+    }
 
-    /** How many points sample each density curve. Higher is smoother and slower. */
-    public var resolution: Int64 = 96
+    /**
+     * How many points sample each density curve. Higher is smoother and slower.
+     * Throws `PlotException` when assigned a value below two.
+     */
+    public mut prop resolution: Int64 {
+        get() {
+            resolutionValue
+        }
+        /** Throws `PlotException` when `value` is below two. */
+        set(value) {
+            let positive = requirePositiveInt64("Violin resolution", value)
+            if (positive < 2) {
+                throw PlotException("Violin resolution must be at least 2; got ${value}.")
+            }
+            resolutionValue = positive
+        }
+    }
 
-    /** Kernel bandwidth; `None` uses Silverman's rule of thumb. */
-    public var bandwidth: ?Float64 = None
+    /**
+     * Kernel bandwidth; `None` uses Silverman's rule of thumb.
+     * Throws `PlotException` when a concrete bandwidth is non-finite or non-positive.
+     */
+    public mut prop bandwidth: ?Float64 {
+        get() {
+            bandwidthValue
+        }
+        /** Throws `PlotException` when a concrete bandwidth is non-positive or non-finite. */
+        set(value) {
+            if (let Some(width) <- value) {
+                if (!isFinite(width) || width <= 0.0) {
+                    throw PlotException("Violin bandwidth must be finite and positive; got ${width}.")
+                }
+            }
+            bandwidthValue = value
+        }
+    }
 
     /** Overlays a miniature box plot showing the quartiles inside each violin. */
     public var showBox: Bool = true
@@ -39,7 +90,14 @@ public class ViolinSeries <: Series {
     public var showMedian: Bool = true
 
     /** Fill opacity, `0..1`. */
-    public var fillOpacity: Float64 = 0.4
+    public mut prop fillOpacity: Float64 {
+        get() {
+            fillOpacityValue
+        }
+        set(value) {
+            fillOpacityValue = requireUnitInterval("Violin fillOpacity", value)
+        }
+    }
 
     /** Outlines each violin. */
     public var showEdge: Bool = true
@@ -90,9 +148,9 @@ public class ViolinSeries <: Series {
     }
 
     public func draw(canvas: Canvas, projection: Projection, theme: Theme): Unit {
-        let halfBand = clampUnitF(bandFraction) / 2.0
+        let halfBand = clampUnitF64(bandFraction) / 2.0
         for (i in 0..groups.size) {
-            let color = groupColor(i, theme)
+            let color = resolveGroupColor(i, theme, colorByGroup)
             let range = ranges[i]
             let densities = Stats.kernelDensity(groups[i], range, resolution, bandwidth: bandwidth)
             let peak = peakOf(densities)
@@ -115,7 +173,7 @@ public class ViolinSeries <: Series {
             }
             canvas.fillBand(left, right, Colors.fade(color, fillOpacity))
             if (showEdge) {
-                let pen = Pen(width: 1.3, color: color)
+                let pen = Pen(width: VIOLIN_EDGE_WIDTH, color: color)
                 canvas.polyline(left, pen)
                 canvas.polyline(right, pen)
                 canvas.line(left[0].x, left[0].y, right[0].x, right[0].y, pen)
@@ -126,38 +184,30 @@ public class ViolinSeries <: Series {
         }
     }
 
+    /** Builds a density-fill swatch, or no entry when this series has no label. */
     public override func legend(theme: Theme): Array<LegendEntry> {
         if (label.isEmpty()) {
             return []
         }
         let color = resolveColor(theme)
-        [LegendEntry(label, color) {canvas, rect, _ => canvas.fillRoundedRect(rect, 4.0, Colors.fade(color, 0.4))}]
+        [LegendEntry(label, color) {
+            canvas, rect, _ => canvas.fillRoundedRect(rect, LEGEND_RADIUS, Colors.fade(color, LEGEND_ALPHA))
+        }]
     }
 
     private func drawInnerBox(canvas: Canvas, projection: Projection, index: Int64, color: Color, theme: Theme): Unit {
         let summary = summaries[index]
         let centerX = projection.pixelX(Float64(index))
         if (showBox) {
-            let pen = Pen(width: 5.0, color: Colors.darken(color, 0.35))
+            let pen = Pen(width: INNER_BOX_WIDTH, color: Colors.darken(color, INNER_BOX_DARKEN))
             canvas.line(centerX, projection.pixelY(summary.q1), centerX, projection.pixelY(summary.q3), pen)
-            let thin = Pen(width: 1.2, color: Colors.darken(color, 0.35))
+            let thin = Pen(width: INNER_WHISKER_WIDTH, color: Colors.darken(color, INNER_BOX_DARKEN))
             canvas.line(centerX, projection.pixelY(summary.lowerWhisker), centerX,
                 projection.pixelY(summary.upperWhisker), thin)
         }
         if (showMedian) {
-            canvas.marker(MarkerStyle.Circle, centerX, projection.pixelY(summary.median), 2.8, theme.panel)
-        }
-    }
-
-    private func groupColor(index: Int64, theme: Theme): Color {
-        match (color()) {
-            case Some(fixed) => fixed
-            case None =>
-                if (colorByGroup) {
-                    theme.palette.at(index)
-                } else {
-                    theme.palette.at(indexInPalette())
-                }
+            canvas.marker(MarkerStyle.Circle, Point(centerX, projection.pixelY(summary.median)), MEDIAN_MARKER_SIZE,
+                theme.panel)
         }
     }
 }

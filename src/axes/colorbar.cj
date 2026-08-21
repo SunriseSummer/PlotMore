@@ -1,7 +1,7 @@
 package plot.axes
 
-import sdl.{Pen, Rect}
-import plot.canvas.{Canvas, HAlign, VAlign}
+import sdl.{Pen, Point, Rect}
+import plot.canvas.{Canvas, HAlign, TextOptions, VAlign}
 import plot.core.{Bounds, Colormap, Theme, Tick, Ticks}
 
 /** Where a colour bar attaches to its panel. */
@@ -92,12 +92,12 @@ public class ColorBar {
             let t = normalized(tick.value)
             let y = bar.bottom() - Float32(t) * bar.h
             canvas.line(bar.right(), y, bar.right() + 3.0, y, Pen(width: 1.0, color: theme.axis))
-            canvas.textAnchored(tick.label, bar.right() + 3.0 + BAR_TICK_GAP, y, theme.mutedText, size: theme.tickSize,
-                hAlign: HAlign.Left, vAlign: VAlign.Middle)
+            canvas.textAnchored(tick.label, Point(bar.right() + 3.0 + BAR_TICK_GAP, y), theme.mutedText,
+                options: TextOptions(size: theme.tickSize, hAlign: HAlign.Left, vAlign: VAlign.Middle))
         }
         if (!label.isEmpty()) {
-            canvas.textAnchored(label, bar.x, bar.y - BAR_TICK_GAP, theme.text, size: theme.labelSize,
-                hAlign: HAlign.Left, vAlign: VAlign.Bottom)
+            canvas.textAnchored(label, Point(bar.x, bar.y - BAR_TICK_GAP), theme.text,
+                options: TextOptions(size: theme.labelSize, hAlign: HAlign.Left, vAlign: VAlign.Bottom))
         }
     }
 
@@ -112,13 +112,14 @@ public class ColorBar {
         for (tick in ticks()) {
             let x = bar.x + Float32(normalized(tick.value)) * bar.w
             canvas.line(x, bar.bottom(), x, bar.bottom() + 3.0, Pen(width: 1.0, color: theme.axis))
-            canvas.textAnchored(tick.label, x, bar.bottom() + 3.0 + BAR_TICK_GAP, theme.mutedText, size: theme.tickSize,
-                hAlign: HAlign.Center, vAlign: VAlign.Top)
+            canvas.textAnchored(tick.label, Point(x, bar.bottom() + 3.0 + BAR_TICK_GAP), theme.mutedText,
+                options: TextOptions(size: theme.tickSize, hAlign: HAlign.Center, vAlign: VAlign.Top))
         }
         if (!label.isEmpty()) {
-            canvas.textAnchored(label, bar.centerX(),
-                bar.bottom() + 3.0 + BAR_TICK_GAP + canvas.textHeight(size: theme.tickSize) + BAR_TICK_GAP, theme.text,
-                size: theme.labelSize, hAlign: HAlign.Center, vAlign: VAlign.Top)
+            canvas.textAnchored(label,
+                Point(bar.centerX(),
+                    bar.bottom() + 3.0 + BAR_TICK_GAP + canvas.textHeight(size: theme.tickSize) + BAR_TICK_GAP),
+                theme.text, options: TextOptions(size: theme.labelSize, hAlign: HAlign.Center, vAlign: VAlign.Top))
         }
     }
 

@@ -12,6 +12,10 @@
 public class PieAxes <: Panel
 ```
 
+## 配置校验
+
+公开配置使用可写属性在赋值时维持有效状态：`innerRadius`、`labelThreshold` 必须是有限的 `0..1` 值，`startAngle` 必须有限，`percentDecimals` 必须在 `0..12` 内，`sliceGap` 必须有限且非负。违反约束立即抛出 [`PlotException`](../core/PlotException.md)，不会延迟到绘制时截断或修正。
+
 ## 继承
 
 - 父类：[Panel](Panel.md) —— 由其继承 `title` 字段与 `frame()`、`containsPixel()`。
@@ -75,8 +79,8 @@ main(): Unit {
 | [`labelsOutside`](#labelsoutside) | 把标签放到环外并配引导线，而不是画在切片内部。 |
 | [`labelThreshold`](#labelthreshold) | 份额低于此值的切片不加标签——文字放不下。 |
 | [`percentDecimals`](#percentdecimals) | 百分比标签的小数位数。 |
-| [`sliceGap`](#slicegap) | 相邻切片之间的可见像素间隙；细缝足以表达分隔而无需描边。 |
-| [`donutLabel`](#donutlabel) | 绘制在环孔中的标题——放总量的天然位置。 |
+| [`sliceGap`](#slicegap) | 相邻切片之间的可见像素间隙。 |
+| [`donutLabel`](#donutlabel) | 绘制在环孔中的标题，通常用于显示总量。 |
 | [`donutSublabel`](#donutsublabel) | `donutLabel` 下方较小的第二行。 |
 | [`legend`](#legend) | 图例配置；位置在构造时预设为 `LegendPosition.OutsideRight`。 |
 
@@ -166,18 +170,18 @@ public func legendEntries(theme: Theme): Array<LegendEntry>
 
 ### innerRadius
 
-内半径，为外半径的分数，`0..1`；0 是饼图，约 0.5–0.6 是环形图。绘制时超出 `0..1` 的值截取到该区间。
+内半径，为外半径的分数，`0..1`；0 是饼图，约 0.5–0.6 是环形图。赋值超出范围或非有限值时抛出 `PlotException`。
 
 ```cangjie
-public var innerRadius: Float64 = 0.0
+public mut prop innerRadius: Float64
 ```
 
 ### startAngle
 
-第一个切片的起始角，弧度，从十二点方向顺时针。
+第一个切片的起始角，弧度，从十二点方向顺时针；赋入非有限值时抛出 `PlotException`。
 
 ```cangjie
-public var startAngle: Float64 = 0.0
+public mut prop startAngle: Float64
 ```
 
 ### labelMode
@@ -198,31 +202,31 @@ public var labelsOutside: Bool = false
 
 ### labelThreshold
 
-份额低于此值的切片不加标签——文字放不下。默认 `0.03`，即低于 3% 的切片不标。
+份额低于此值的切片不加标签——文字放不下。默认 `0.03`，即低于 3% 的切片不标；须为有限的 `0..1` 值。
 
 ```cangjie
-public var labelThreshold: Float64 = 0.03
+public mut prop labelThreshold: Float64
 ```
 
 ### percentDecimals
 
-百分比标签的小数位数。格式化由 [NumberFormat.percent](../core/NumberFormat.md#percent) 完成。
+百分比标签的小数位数，须在 `0..12` 内。格式化由 [NumberFormat.percent](../core/NumberFormat.md#percent) 完成。
 
 ```cangjie
-public var percentDecimals: Int64 = 0
+public mut prop percentDecimals: Int64
 ```
 
 ### sliceGap
 
-相邻切片之间的可见像素间隙；细缝足以表达分隔而无需描边。扇形自带的平滑描边横跨切片边界，绘制时在此值上额外加一个 [WEDGE_EDGE_WIDTH](../canvas/constants.md#wedge_edge_width)，使该字段始终指*可见*间隔；间隙换算的角度以切片自身角度的四分之一为上限，极细的切片仍保持可见。
+相邻切片之间的可见像素间隙，必须为有限非负值。绘制时会额外考虑 [WEDGE_EDGE_WIDTH](../canvas/constants.md#wedge_edge_width)，使该属性始终表示最终可见间隔。换算后的间隙角度不超过切片自身角度的四分之一，以保留较窄切片。
 
 ```cangjie
-public var sliceGap: Float32 = 1.5
+public mut prop sliceGap: Float32
 ```
 
 ### donutLabel
 
-绘制在环孔中的标题——放总量的天然位置。仅当 `innerRadius > 0.05` 时绘制；对（近似）实心的饼图忽略。
+绘制在环孔中的标题，通常用于显示总量。仅当 `innerRadius > 0.05` 时绘制；近似实心的饼图会忽略该字段。
 
 ```cangjie
 public var donutLabel: String = ""

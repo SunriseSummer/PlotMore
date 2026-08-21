@@ -14,8 +14,17 @@ import plot.core.Theme
  * its methods documented as "not meaningful here".
  */
 public abstract class Panel {
+    private var titleValue: String = ""
+
     /** The heading drawn above the panel; empty draws none and reclaims the space. */
-    public var title: String = ""
+    public mut prop title: String {
+        get() {
+            titleValue
+        }
+        set(value) {
+            titleValue = value
+        }
+    }
 
     // The rectangle from the last draw. Interaction arrives between frames and needs to know where
     // the panel actually landed, which only layout knows.

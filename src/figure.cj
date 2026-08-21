@@ -1,10 +1,10 @@
 package plot
 
 import std.collection.ArrayList
-import sdl.{FontStyle, Rect}
+import sdl.{FontStyle, Point, Rect}
 import plot.axes.{Axes, Panel}
-import plot.canvas.{Canvas, HAlign, VAlign}
-import plot.core.{PlotException, Theme}
+import plot.canvas.{Canvas, HAlign, TextOptions, VAlign}
+import plot.core.{PlotException, Theme, maxF32}
 
 /** Outer figure margins and title spacing, in logical pixels. */
 const FIGURE_PADDING: Float32 = 8.0
@@ -26,14 +26,39 @@ const FIGURE_TITLE_GAP: Float32 = 4.0
  * what lets the same figure be shown interactively and exported to a file at a different size.
  */
 public class Figure {
+    private var titleValue: String = ""
+    private var subtitleValue: String = ""
+    private var themeValue: Theme = Theme.light()
+
     /** The heading drawn across the top of the figure; empty draws none. */
-    public var title: String = ""
+    public mut prop title: String {
+        get() {
+            titleValue
+        }
+        set(value) {
+            titleValue = value
+        }
+    }
 
     /** A smaller line under the title. */
-    public var subtitle: String = ""
+    public mut prop subtitle: String {
+        get() {
+            subtitleValue
+        }
+        set(value) {
+            subtitleValue = value
+        }
+    }
 
     /** Colours, type sizes, and palette for every panel. */
-    public var theme: Theme = Theme.light()
+    public mut prop theme: Theme {
+        get() {
+            themeValue
+        }
+        set(value) {
+            themeValue = value
+        }
+    }
 
     private let panels = ArrayList<Panel>()
     private var gridRows: Int64 = 1
@@ -111,7 +136,7 @@ public class Figure {
      * This is the single entry point for both the live window and image export, which is why the
      * saved file always matches the screen: they call the same function with a different rectangle.
      */
-    public func draw(canvas: Canvas, rect: Rect): Unit {
+    public func render(canvas: Canvas, rect: Rect): Unit {
         canvas.fillRect(rect, theme.background)
         let body = layoutHeader(canvas, rect)
         if (panels.isEmpty()) {
@@ -133,19 +158,20 @@ public class Figure {
         let area = rect.inset(FIGURE_PADDING)
         var top = area.y
         if (!title.isEmpty()) {
-            canvas.textAnchored(title, area.centerX(), top, theme.text, size: theme.titleSize, hAlign: HAlign.Center,
-                vAlign: VAlign.Top, style: FontStyle.regular.withBold())
+            canvas.textAnchored(title, Point(area.centerX(), top), theme.text,
+                options: TextOptions(size: theme.titleSize, hAlign: HAlign.Center, vAlign: VAlign.Top,
+                    style: FontStyle.regular.withBold()))
             top += canvas.textHeight(size: theme.titleSize) + FIGURE_TITLE_GAP
         }
         if (!subtitle.isEmpty()) {
-            canvas.textAnchored(subtitle, area.centerX(), top, theme.mutedText, size: theme.subtitleSize,
-                hAlign: HAlign.Center, vAlign: VAlign.Top)
+            canvas.textAnchored(subtitle, Point(area.centerX(), top), theme.mutedText,
+                options: TextOptions(size: theme.subtitleSize, hAlign: HAlign.Center, vAlign: VAlign.Top))
             top += canvas.textHeight(size: theme.subtitleSize) + FIGURE_TITLE_GAP
         }
         if (top > area.y) {
             top += FIGURE_TITLE_GAP
         }
-        Rect(area.x, top, area.w, maxF(1.0, area.bottom() - top))
+        Rect(area.x, top, area.w, maxF32(1.0, area.bottom() - top))
     }
 
     /*
@@ -167,13 +193,5 @@ public class Figure {
         }
         gridColumns = columns
         gridRows = rows
-    }
-}
-
-func maxF(a: Float32, b: Float32): Float32 {
-    if (a > b) {
-        a
-    } else {
-        b
     }
 }

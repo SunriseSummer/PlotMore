@@ -12,6 +12,10 @@
 public class LineSeries <: Series
 ```
 
+## 配置校验
+
+`width`、`markerSize` 为 `Some` 时必须有限且为正，`fillOpacity` 与 `fillFadeOpacity` 必须是有限的 `0..1` 值，`markerEvery` 必须为正。违反约束立即抛出 [`PlotException`](../core/PlotException.md)。
+
 ## 继承
 
 - 父类：[Series](Series.md)
@@ -195,7 +199,7 @@ public var marker: MarkerStyle = MarkerStyle.NoMarker
 线宽（逻辑像素）；`None` 跟随 `theme.lineWidth`。
 
 ```cangjie
-public var width: ?Float32 = None
+public mut prop width: ?Float32
 ```
 
 ### markerSize
@@ -203,7 +207,7 @@ public var width: ?Float32 = None
 标记半径（逻辑像素）；`None` 跟随 `theme.markerSize`。
 
 ```cangjie
-public var markerSize: ?Float32 = None
+public mut prop markerSize: ?Float32
 ```
 
 ### fillTo
@@ -219,7 +223,7 @@ public var fillTo: ?Float64 = None
 面积填充在折线一侧的不透明度，向基线一侧渐隐到 `fillFadeOpacity`。
 
 ```cangjie
-public var fillOpacity: Float64 = 0.22
+public mut prop fillOpacity: Float64
 ```
 
 ### fillFadeOpacity
@@ -227,20 +231,20 @@ public var fillOpacity: Float64 = 0.22
 面积填充在基线一侧的不透明度；低于 `fillOpacity` 即形成渐隐。
 
 ```cangjie
-public var fillFadeOpacity: Float64 = 0.02
+public mut prop fillFadeOpacity: Float64
 ```
 
 ### markerEvery
 
-每隔多少个点画一个标记，保持密集系列可读；`1` 为每点都画。小于 `1` 的值按 `1` 处理。
+每隔多少个点画一个标记，保持密集系列可读；`1` 为每点都画。赋入小于 `1` 的值时抛出 `PlotException`。
 
 ```cangjie
-public var markerEvery: Int64 = 1
+public mut prop markerEvery: Int64
 ```
 
 ### smooth
 
-用向心 Catmull-Rom 样条代替直线段圆滑折线；默认关闭。且有意如此：平滑会在采样点之间发明数据，只应在展示真正连续的信号时开启，不适用于稀疏测量。向心参数化（指数 0.5）是不会在控制点之间产生尖角或自交的变体。
+使用向心 Catmull–Rom 样条代替直线段，默认为 `false`。平滑曲线会在采样点之间插值，只适用于连续信号，不适合稀疏测量数据。实现采用指数为 0.5 的向心参数化，以降低尖角和自交风险。
 
 ```cangjie
 public var smooth: Bool = false

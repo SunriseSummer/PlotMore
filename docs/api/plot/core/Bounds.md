@@ -118,7 +118,7 @@ public static func of(a: Float64, b: Float64): Bounds
 
 ### cover
 
-返回覆盖所有有限值的最紧区间；输入不含任何有限值时返回 `None`。NaN 与无穷被跳过而不是污染整个范围——这正是系列得以携带缺口的原因。
+返回覆盖所有有限值的最小区间；输入不含有限值时返回 `None`。NaN 和无穷值会被忽略，因此系列可以包含数据缺口。
 
 ```cangjie
 public static func cover(values: Array<Float64>): ?Bounds

@@ -5,6 +5,13 @@ import std.math.sqrt
 import sdl.{Color, Pen, Point, Rect}
 import plot.canvas.{Canvas, LineStyle, MarkerStyle}
 import plot.core.{Bounds, Colors, NumberFormat, Projection, Theme}
+import plot.core.{requirePositiveF32, requirePositiveInt64, requireUnitInterval}
+
+const MARKER_EDGE_WIDTH: Float32 = 1.2
+const MIN_FILL_OPACITY: Float64 = 1.0e-6
+const SPLINE_SEGMENT_LENGTH: Float64 = 6.0
+const MAX_SPLINE_SEGMENTS: Int64 = 24
+const MIN_KNOT_SPAN: Float64 = 1.0e-4
 
 /**
  * A line through `(x, y)` points, optionally marked and optionally filled to a baseline.
@@ -23,6 +30,11 @@ import plot.core.{Bounds, Colors, NumberFormat, Projection, Theme}
 public class LineSeries <: Series {
     private let xs: Array<Float64>
     private let ys: Array<Float64>
+    private var widthValue: ?Float32 = None
+    private var markerSizeValue: ?Float32 = None
+    private var fillOpacityValue: Float64 = 0.22
+    private var fillFadeOpacityValue: Float64 = 0.02
+    private var markerEveryValue: Int64 = 1
 
     /** How the connecting line is stroked; `NoLine` leaves only the markers. */
     public var style: LineStyle = LineStyle.Solid
@@ -31,22 +43,63 @@ public class LineSeries <: Series {
     public var marker: MarkerStyle = MarkerStyle.NoMarker
 
     /** Line width in logical pixels; `None` follows `theme.lineWidth`. */
-    public var width: ?Float32 = None
+    public mut prop width: ?Float32 {
+        get() {
+            widthValue
+        }
+        set(value) {
+            widthValue = match (value) {
+                case Some(lineWidth) => Some(requirePositiveF32("Line width", lineWidth))
+                case None => None
+            }
+        }
+    }
 
     /** Marker radius in logical pixels; `None` follows `theme.markerSize`. */
-    public var markerSize: ?Float32 = None
+    public mut prop markerSize: ?Float32 {
+        get() {
+            markerSizeValue
+        }
+        set(value) {
+            markerSizeValue = match (value) {
+                case Some(size) => Some(requirePositiveF32("Line markerSize", size))
+                case None => None
+            }
+        }
+    }
 
     /** Fills between the line and `baseline` when set — the area-chart form of a line. */
     public var fillTo: ?Float64 = None
 
     /** Opacity of the area fill at the line edge, fading to `fillFadeOpacity` at the baseline. */
-    public var fillOpacity: Float64 = 0.22
+    public mut prop fillOpacity: Float64 {
+        get() {
+            fillOpacityValue
+        }
+        set(value) {
+            fillOpacityValue = requireUnitInterval("Line fillOpacity", value)
+        }
+    }
 
     /** Opacity of the area fill at the baseline; below `fillOpacity` gives the modern fade. */
-    public var fillFadeOpacity: Float64 = 0.02
+    public mut prop fillFadeOpacity: Float64 {
+        get() {
+            fillFadeOpacityValue
+        }
+        set(value) {
+            fillFadeOpacityValue = requireUnitInterval("Line fillFadeOpacity", value)
+        }
+    }
 
     /** Draws every `markerEvery`-th marker; keeps dense series legible. 1 marks every point. */
-    public var markerEvery: Int64 = 1
+    public mut prop markerEvery: Int64 {
+        get() {
+            markerEveryValue
+        }
+        set(value) {
+            markerEveryValue = requirePositiveInt64("Line markerEvery", value)
+        }
+    }
 
     /**
      * Rounds the line through a centripetal Catmull-Rom spline instead of straight segments.
@@ -78,14 +131,7 @@ public class LineSeries <: Series {
     }
 
     public func dataBounds(): ?(Bounds, Bounds) {
-        match (pairedBounds(xs, ys)) {
-            case Some((bx, by)) => match (fillTo) {
-                // A fill baseline is part of the drawn extent, so it has to be in the autoscale.
-                case Some(baseline) => Some((bx, by.union(Bounds.of(baseline, baseline))))
-                case None => Some((bx, by))
-            }
-            case None => None
-        }
+        pairedBoundsIncludingBaseline(xs, ys, fillTo)
     }
 
     public func draw(canvas: Canvas, projection: Projection, theme: Theme): Unit {
@@ -104,6 +150,7 @@ public class LineSeries <: Series {
         drawMarkers(canvas, runs, lineColor, theme)
     }
 
+    /** Builds a swatch matching the line, fill, and marker style, or none without a label. */
     public override func legend(theme: Theme): Array<LegendEntry> {
         if (label.isEmpty()) {
             return []
@@ -126,14 +173,15 @@ public class LineSeries <: Series {
                     let path = ArrayList<Point>([Point(rect.x, midY), Point(rect.right(), midY)])
                     canvas.styledPolyline(path, Pen(width: lineWidth, color: lineColor), lineStyle)
                     if (!glyph.isHidden()) {
-                        canvas.marker(glyph, rect.centerX(), midY, glyphSize, lineColor)
+                        canvas.marker(glyph, Point(rect.centerX(), midY), glyphSize, lineColor)
                     }
             }
         ]
     }
 
+    /** Returns the finite line sample nearest the pixel. */
     public override func hitTest(px: Float32, py: Float32, projection: Projection, theme: Theme): ?HitResult {
-        nearestPoint(xs, ys, px, py, projection, label, resolveColor(theme))
+        nearestPoint(xs, ys, Point(px, py), projection, HitStyle(label, resolveColor(theme)))
     }
 
     private func drawFill(canvas: Canvas, projection: Projection, path: ArrayList<Point>, lineColor: Color): Unit {
@@ -168,13 +216,13 @@ public class LineSeries <: Series {
         let edge: ?Pen = if (marker.isStroked()) {
             None
         } else {
-            Some(Pen(width: 1.2, color: theme.panel))
+            Some(Pen(width: MARKER_EDGE_WIDTH, color: theme.panel))
         }
         for (run in runs) {
             var index = 0
             for (point in run) {
                 if (index % stride == 0) {
-                    canvas.marker(marker, point.x, point.y, size, lineColor, edge: edge)
+                    canvas.marker(marker, point, size, lineColor, edge: edge)
                 }
                 index += 1
             }
@@ -184,8 +232,8 @@ public class LineSeries <: Series {
 
 /** Guards the fill-fade ratio against a zero denominator when `fillOpacity` is set to zero. */
 func maxNonZero(value: Float64): Float64 {
-    if (value <= 1.0e-6) {
-        1.0e-6
+    if (value <= MIN_FILL_OPACITY) {
+        MIN_FILL_OPACITY
     } else {
         value
     }
@@ -225,12 +273,12 @@ func splineSegments(a: Point, b: Point): Int64 {
     let dx = Float64(b.x - a.x)
     let dy = Float64(b.y - a.y)
     let chord = sqrt(dx * dx + dy * dy)
-    var segments = Int64(chord / 6.0) + 1
+    var segments = Int64(chord / SPLINE_SEGMENT_LENGTH) + 1
     if (segments < 2) {
         segments = 2
     }
-    if (segments > 24) {
-        segments = 24
+    if (segments > MAX_SPLINE_SEGMENTS) {
+        segments = MAX_SPLINE_SEGMENTS
     }
     segments
 }
@@ -254,8 +302,8 @@ func knotSpan(a: Point, b: Point): Float32 {
     let dx = Float64(b.x - a.x)
     let dy = Float64(b.y - a.y)
     let distance = sqrt(sqrt(dx * dx + dy * dy))
-    if (distance < 1.0e-4) {
-        1.0e-4f32
+    if (distance < MIN_KNOT_SPAN) {
+        Float32(MIN_KNOT_SPAN)
     } else {
         Float32(distance)
     }
@@ -279,11 +327,10 @@ func maxIndex(value: Int64): Int64 {
 }
 
 func minIndex(value: Int64, limit: Int64): Int64 {
-    if (value > limit) {
-        limit
-    } else {
-        value
+    if (value <= limit) {
+        return value
     }
+    limit
 }
 
 /**
@@ -295,11 +342,9 @@ func minIndex(value: Int64, limit: Int64): Int64 {
 func nearestPoint(
     xs: Array<Float64>,
     ys: Array<Float64>,
-    px: Float32,
-    py: Float32,
+    target: Point,
     projection: Projection,
-    label: String,
-    color: Color
+    style: HitStyle
 ): ?HitResult {
     var best: ?HitResult = None
     var bestDistance = Float32.Max
@@ -308,14 +353,24 @@ func nearestPoint(
             continue
         }
         let pixel = projection.pixel(xs[i], ys[i])
-        let dx = pixel.x - px
-        let dy = pixel.y - py
+        let dx = pixel.x - target.x
+        let dy = pixel.y - target.y
         let distance = Float32(sqrt(Float64(dx * dx + dy * dy)))
         if (distance < bestDistance) {
             bestDistance = distance
             let text = "${NumberFormat.compact(xs[i])}, ${NumberFormat.compact(ys[i])}"
-            best = Some(HitResult(label, xs[i], ys[i], pixel.x, pixel.y, distance, color, text))
+            best = Some(HitResult(style.label, xs[i], ys[i], pixel.x, pixel.y, distance, style.color, text))
         }
     }
     best
+}
+
+struct HitStyle {
+    let label: String
+    let color: Color
+
+    init(label: String, color: Color) {
+        this.label = label
+        this.color = color
+    }
 }

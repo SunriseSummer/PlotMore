@@ -13,6 +13,15 @@ func headlessCanvas(): Canvas {
     Canvas(Renderer.headless())
 }
 
+func rejectsInvalidAxesConfiguration(action: () -> Unit): Bool {
+    try {
+        action()
+    } catch (_: PlotException) {
+        return true
+    }
+    false
+}
+
 @Test
 func axesAutoscalesToTheUnionOfItsSeries(): Unit {
     let axes = Axes()
@@ -368,6 +377,19 @@ func radarAutoscalesFromZeroToARoundTick(): Unit {
     @Expect(radar.toggleTrace(0))
     @Expect(!radar.allTraces()[0].visible)
     @Expect(!radar.toggleTrace(5))
+}
+
+@Test
+func polarChartPropertiesEnforceTheirDocumentedDomains(): Unit {
+    let pie = PieAxes([PieSlice(1.0)])
+    let radar = RadarAxes(["a", "b", "c"])
+    let trace = RadarTrace([1.0, 2.0, 3.0])
+
+    @Expect(rejectsInvalidAxesConfiguration({=> pie.innerRadius = 1.1}))
+    @Expect(rejectsInvalidAxesConfiguration({=> pie.percentDecimals = 13}))
+    @Expect(rejectsInvalidAxesConfiguration({=> radar.rings = 0}))
+    @Expect(rejectsInvalidAxesConfiguration({=> radar.valueRange = Some(Bounds(-1.0, 1.0))}))
+    @Expect(rejectsInvalidAxesConfiguration({=> trace.lineWidth = 0.0}))
 }
 
 @Test

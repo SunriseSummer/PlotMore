@@ -21,8 +21,8 @@ func headlessCanvasFillsWithoutADevice(): Unit {
         // which made the documented headless path unusable the moment a chart filled anything.
         let triangle = ArrayList<Point>([Point(0.0, 0.0), Point(10.0, 0.0), Point(5.0, 10.0)])
         canvas.fillPolygon(triangle, Color.rgb(1, 2, 3))
-        canvas.fillWedge(10.0, 10.0, 2.0, 8.0, 0.0, 1.0, Color.rgb(1, 2, 3))
-        canvas.marker(MarkerStyle.Star, 10.0, 10.0, 6.0, Color.rgb(1, 2, 3))
+        canvas.fillWedge(Wedge(Point(10.0, 10.0), 2.0, 8.0, 0.0, 1.0), Color.rgb(1, 2, 3))
+        canvas.marker(MarkerStyle.Star, Point(10.0, 10.0), 6.0, Color.rgb(1, 2, 3))
         let upper = ArrayList<Point>([Point(0.0, 0.0), Point(1.0, 0.0)])
         let lower = ArrayList<Point>([Point(0.0, 1.0), Point(1.0, 1.0)])
         canvas.fillBand(upper, lower, Color.rgb(1, 2, 3))
@@ -83,14 +83,15 @@ func degenerateShapesDrawNothingRatherThanThrowing(): Unit {
         canvas.fillBand(ArrayList<Point>(), ArrayList<Point>(), Color.rgb(0, 0, 0))
         canvas.fillBand(ArrayList<Point>([Point(0.0, 0.0)]), ArrayList<Point>([Point(0.0, 1.0)]), Color.rgb(0, 0, 0))
         canvas.fillPolygon(ArrayList<Point>([Point(0.0, 0.0), Point(1.0, 1.0)]), Color.rgb(0, 0, 0))
-        canvas.fillWedge(0.0, 0.0, 0.0, 0.0, 0.0, 1.0, Color.rgb(0, 0, 0))
+        canvas.fillWedge(Wedge(Point(0.0, 0.0), 0.0, 0.0, 0.0, 1.0), Color.rgb(0, 0, 0))
         canvas.polyline(ArrayList<Point>([Point(0.0, 0.0)]), Pen(width: 1.0, color: Color.rgb(0, 0, 0)))
-        canvas.marker(MarkerStyle.Circle, 0.0, 0.0, 0.0, Color.rgb(0, 0, 0))
-        canvas.marker(MarkerStyle.NoMarker, 0.0, 0.0, 5.0, Color.rgb(0, 0, 0))
-        canvas.text("", 0.0, 0.0, Color.rgb(0, 0, 0))
-        canvas.textAnchored("", 0.0, 0.0, Color.rgb(0, 0, 0))
-        canvas.textStacked("", 0.0, 0.0, Color.rgb(0, 0, 0))
-        @Expect(true)
+        canvas.marker(MarkerStyle.Circle, Point(0.0, 0.0), 0.0, Color.rgb(0, 0, 0))
+        canvas.marker(MarkerStyle.NoMarker, Point(0.0, 0.0), 5.0, Color.rgb(0, 0, 0))
+        canvas.text("", Point(0.0, 0.0), Color.rgb(0, 0, 0))
+        canvas.textAnchored("", Point(0.0, 0.0), Color.rgb(0, 0, 0))
+        canvas.textStacked("", Point(0.0, 0.0), Color.rgb(0, 0, 0))
+        @Expect(canvas.cachedFillTextureCount(), 0)
+        @Expect(canvas.renderer().textDrawCount(), UInt64(0))
     } finally {
         canvas.close()
     }
@@ -102,8 +103,9 @@ func negativeInnerRadiusClampsToASolidWedge(): Unit {
     try {
         // A pie slice passes zero and a donut passes a positive radius; a negative one must not
         // invert the geometry.
-        canvas.fillWedge(10.0, 10.0, -5.0, 8.0, 0.0, 1.0, Color.rgb(0, 0, 0))
-        @Expect(true)
+        @Expect(nonNegativeRadius(-5.0), 0.0)
+        @Expect(nonNegativeRadius(2.0), 2.0)
+        canvas.fillWedge(Wedge(Point(10.0, 10.0), -5.0, 8.0, 0.0, 1.0), Color.rgb(0, 0, 0))
     } finally {
         canvas.close()
     }
@@ -118,7 +120,9 @@ func dashedPolylineFallsBackToSolidOnANonPositivePattern(): Unit {
         // A zero dash would otherwise spin the marching loop forever.
         canvas.dashedPolyline(path, pen, 0.0, 5.0)
         canvas.dashedPolyline(path, pen, 5.0, 0.0)
-        @Expect(true)
+        @Expect(!hasUsableDashPattern(0.0, 5.0))
+        @Expect(!hasUsableDashPattern(5.0, 0.0))
+        @Expect(hasUsableDashPattern(5.0, 2.0))
     } finally {
         canvas.close()
     }
@@ -131,7 +135,14 @@ func dashedPolylineToleratesZeroLengthSegments(): Unit {
         // Repeated points arise from clamped or constant data; the unit vector must not divide by zero.
         let path = ArrayList<Point>([Point(5.0, 5.0), Point(5.0, 5.0), Point(9.0, 5.0)])
         canvas.dashedPolyline(path, Pen(width: 1.0, color: Color.rgb(0, 0, 0)), 2.0, 2.0)
-        @Expect(true)
+        @Expect(segmentDirection(path[0], path[1]).isNone())
+        match (segmentDirection(path[1], path[2])) {
+            case Some((ux, uy, length)) =>
+                @Expect(ux, 1.0)
+                @Expect(uy, 0.0)
+                @Expect(length, 4.0)
+            case None => @Fail("expected a direction for the non-degenerate segment")
+        }
     } finally {
         canvas.close()
     }
@@ -146,7 +157,11 @@ func styledPolylineHonoursTheStyle(): Unit {
         for (style in [LineStyle.Solid, LineStyle.Dashed, LineStyle.Dotted, LineStyle.DashDot, LineStyle.NoLine]) {
             canvas.styledPolyline(path, pen, style)
         }
-        @Expect(true)
+        @Expect(LineStyle.Solid.dashPattern(1.0).isNone())
+        @Expect(LineStyle.Dashed.dashPattern(1.0).isSome())
+        @Expect(LineStyle.Dotted.dashPattern(1.0).isSome())
+        @Expect(LineStyle.DashDot.dashPattern(1.0).isSome())
+        @Expect(LineStyle.NoLine.isHidden())
     } finally {
         canvas.close()
     }
@@ -169,11 +184,13 @@ func everyMarkerStyleDraws(): Unit {
             MarkerStyle.NoMarker
         ]
         for (style in styles) {
-            canvas.marker(style, 20.0, 20.0, 5.0, Color.rgb(10, 20, 30))
-            canvas.marker(style, 20.0, 20.0, 5.0, Color.rgb(10, 20, 30),
+            canvas.marker(style, Point(20.0, 20.0), 5.0, Color.rgb(10, 20, 30))
+            canvas.marker(style, Point(20.0, 20.0), 5.0, Color.rgb(10, 20, 30),
                 edge: Some(Pen(width: 1.0, color: Color.rgb(0, 0, 0))))
         }
-        @Expect(true)
+        @Expect(styles.size, 10)
+        @Expect(styles[9].isHidden())
+        @Expect(styles[5].isStroked())
     } finally {
         canvas.close()
     }
@@ -248,27 +265,33 @@ func clipPushAndPopAreBalancedThroughTheCanvas(): Unit {
     try {
         canvas.pushClip(Rect(0.0, 0.0, 100.0, 100.0))
         canvas.pushClip(Rect(10.0, 10.0, 50.0, 50.0))
+        @Expect(canvas.renderer().clipEnabled())
+        @Expect(canvas.renderer().clipRect().x, 10.0)
+        @Expect(canvas.renderer().clipRect().w, 50.0)
         canvas.popClip()
+        @Expect(canvas.renderer().clipRect().x, 0.0)
+        @Expect(canvas.renderer().clipRect().w, 100.0)
         canvas.popClip()
         // An unbalanced pop must not underflow the stack.
         canvas.popClip()
-        @Expect(true)
+        @Expect(!canvas.renderer().clipEnabled())
+        @Expect(canvas.renderer().currentClip().isNone())
     } finally {
         canvas.close()
     }
 }
 
 @Test
-func fillsReuseOneTexturePerColour(): Unit {
+func headlessFillsNeverAllocateTextures(): Unit {
     let canvas = headless()
     try {
         let triangle = ArrayList<Point>([Point(0.0, 0.0), Point(10.0, 0.0), Point(5.0, 10.0)])
-        // Many fills in few colours is the real shape of a figure; the cache must not grow per call.
+        // Headless layout must not touch the GPU texture path, regardless of call volume or colour.
         for (_ in 0..200) {
             canvas.fillPolygon(triangle, Color.rgb(1, 2, 3))
             canvas.fillPolygon(triangle, Color.rgb(4, 5, 6))
         }
-        @Expect(true)
+        @Expect(canvas.cachedFillTextureCount(), 0)
     } finally {
         canvas.close()
     }

@@ -72,7 +72,7 @@ main(): Unit {
 | [`surfaceHover`](#surfacehover) | 交互悬浮界面的悬停态颜色。 |
 | [`surfaceActive`](#surfaceactive) | 交互悬浮界面的按下／激活态颜色。 |
 | [`palette`](#palette) | 分类系列用色的调色板。 |
-| [`colormap`](#colormap) | 热力图等按值取色时默认使用的连续色标。 |
+| [`colormap`](#colormap) | 热图等按值取色时默认使用的连续色图。 |
 | [`titleSize`](#titlesize) | 图形标题字号。 |
 | [`subtitleSize`](#subtitlesize) | 图形副标题字号。 |
 | [`labelSize`](#labelsize) | 轴标题字号。 |
@@ -130,7 +130,7 @@ public static func dark(): Theme
 
 ### publication
 
-高对比、色觉安全的出版物主题。文字与轴线纯黑，调色板换成 [`Palette.colorblindSafe()`](Palette.md#colorblindsafe)，色标换成 [`Colormap.cividis()`](Colormap.md#cividis)，线宽收紧到 1.6，圆角归零。
+高对比度、对色觉缺陷友好的出版物主题。文字与轴线使用纯黑色，调色板使用 [`Palette.colorblindSafe()`](Palette.md#colorblindsafe)，色图使用 [`Colormap.cividis()`](Colormap.md#cividis)，线宽为 1.6，圆角为 0。
 
 ```cangjie
 public static func publication(): Theme
@@ -256,7 +256,7 @@ public var palette: Palette = Palette.modern()
 
 ### colormap
 
-热力图等按值取色时默认使用的连续色标。默认 [`Colormap.viridis()`](Colormap.md#viridis)。
+热图等按值取色时默认使用的连续色图。默认为 [`Colormap.viridis()`](Colormap.md#viridis)。
 
 ```cangjie
 public var colormap: Colormap = Colormap.viridis()

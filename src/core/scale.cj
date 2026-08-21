@@ -140,10 +140,12 @@ public class LinearScale <: Scale {
         all.toArray()
     }
 
+    /** Expands the active linear domain to stable human-readable tick boundaries. */
     public override func niceDomain(): Bounds {
         Ticks.nice(range, target: tickTarget)
     }
 
+    /** Expands arbitrary linear bounds to stable human-readable tick boundaries. */
     public override func niceBounds(bounds: Bounds): Bounds {
         Ticks.nice(bounds, target: tickTarget)
     }
@@ -207,10 +209,12 @@ public class LogScale <: Scale {
         Ticks.log10Scale(range, minorTicks: showMinor)
     }
 
+    /** Expands the active logarithmic domain to whole powers of ten. */
     public override func niceDomain(): Bounds {
         decadeBounds(range)
     }
 
+    /** Clamps arbitrary bounds positive, then expands them to whole powers of ten. */
     public override func niceBounds(bounds: Bounds): Bounds {
         decadeBounds(clampPositive(bounds))
     }
@@ -226,7 +230,7 @@ public class LogScale <: Scale {
         let usable = clampPositive(bounds)
         let decades = log10(usable.high) - log10(usable.low)
         // A single-decade range still deserves visible headroom, hence the floor on the pad.
-        let pad = max2(decades * fraction, 0.02)
+        let pad = maxF64(decades * fraction, 0.02)
         Bounds(pow(10.0, log10(usable.low) - pad), pow(10.0, log10(usable.high) + pad))
     }
 
@@ -267,6 +271,8 @@ public class LogScale <: Scale {
      * reaching zero here. Flooring six decades below the maximum is what matplotlib does with
      * masked non-positive data, and it beats both throwing (the plottable points are fine) and
      * silently producing an empty axis.
+     *
+     * Throws `PlotException` when the complete range is non-positive.
      */
     private static func clampPositive(bounds: Bounds): Bounds {
         if (bounds.low > 0.0) {
@@ -284,6 +290,7 @@ public class LogScale <: Scale {
         Bounds(pow(10.0, floorTo(log10(bounds.low))), pow(10.0, ceilTo(log10(bounds.high))))
     }
 
+    /* Rejects a non-positive log domain with a diagnostic `PlotException`. */
     private static func requirePositive(bounds: Bounds): Unit {
         if (bounds.low <= 0.0) {
             throw PlotException(
@@ -361,14 +368,12 @@ public class CategoryScale <: Scale {
      * make an axis with a missing trailing category silently shrink, and would add dead space at
      * both ends of one that is complete.
      */
-    public override func padBounds(bounds: Bounds, fraction: Float64): Bounds {
-        let _ = bounds
-        let _ = fraction
+    public override func padBounds(_: Bounds, _: Float64): Bounds {
         categoryRange()
     }
 
-    public override func niceBounds(bounds: Bounds): Bounds {
-        let _ = bounds
+    /** Returns the exact band range implied by the configured categories. */
+    public override func niceBounds(_: Bounds): Bounds {
         categoryRange()
     }
 
@@ -379,6 +384,7 @@ public class CategoryScale <: Scale {
 
 func floorTo(value: Float64): Float64 {
     let truncated = Float64(Int64(value))
+    // cjcheck-ignore: float-equal # Exact inequality detects whether truncation removed a fractional part; an epsilon would misclassify values adjacent to an integer.
     if (value < 0.0 && truncated != value) {
         truncated - 1.0
     } else {
@@ -388,6 +394,7 @@ func floorTo(value: Float64): Float64 {
 
 func ceilTo(value: Float64): Float64 {
     let truncated = Float64(Int64(value))
+    // cjcheck-ignore: float-equal # Exact inequality detects whether truncation removed a fractional part; an epsilon would misclassify values adjacent to an integer.
     if (value > 0.0 && truncated != value) {
         truncated + 1.0
     } else {

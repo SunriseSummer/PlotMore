@@ -4,13 +4,17 @@
 
 `plot.series` 中的 public class（抽象基类）
 
-[Axes](../axes/Axes.md) 中一条可绘制的数据层：报告自身占据的数据区间、经由投影绘制、贡献图例条目，并可选地响应命中测试。子类只需实现 `dataBounds` 与 `draw`；标签、可见性、颜色解析与默认图例行为由本类统一提供。
+表示 [Axes](../axes/Axes.md) 中可绘制的数据层。系列负责报告数据范围、通过投影绘制内容、生成图例条目，并可选支持命中测试。子类实现 `dataBounds` 与 `draw`；本类统一提供标签、可见性、颜色解析和默认图例行为。
 
 ## 声明
 
 ```cangjie
 public abstract class Series
 ```
+
+## 配置校验
+
+`opacity` 必须是有限的 `0..1` 值；违反约束立即抛出 [`PlotException`](../core/PlotException.md)。`label` 与 `visible` 也由可写属性封装，以便子类统一继承公开状态契约。
 
 ## 继承
 
@@ -149,7 +153,7 @@ public func draw(canvas: Canvas, projection: Projection, theme: Theme): Unit
 
 ### fillsExtent
 
-当 `dataBounds` 是应当铺满面板的精确范围、而非需要留边的散点云时返回 `true`。热力图或等高线铺满一个矩形：再加 5% 边距会在场与面板边缘之间留出一圈空白背景，读起来像缺数据而不是留白；散点则需要边距，避免最外侧标记被边框截断。任一可见系列返回 `true` 时，`Axes` 跳过自动适配的预留边距。默认返回 `false`。
+当 `dataBounds` 表示应填满面板的精确范围时返回 `true`。热图和等高线需要填满矩形，而散点通常需要留白，以免边缘标记被裁切。任一可见系列返回 `true` 时，`Axes` 跳过自动范围留白。默认为 `false`。
 
 ```cangjie
 public open func fillsExtent(): Bool
@@ -209,7 +213,7 @@ protected func resolveColor(theme: Theme): Color
 图例标签；留空则该系列不进入图例。
 
 ```cangjie
-public var label: String = ""
+public mut prop label: String
 ```
 
 ### visible
@@ -217,7 +221,7 @@ public var label: String = ""
 为 `false` 时整条系列被跳过——绘制、自动适配、图例与命中测试都不参与。
 
 ```cangjie
-public var visible: Bool = true
+public mut prop visible: Bool
 ```
 
 ### opacity
@@ -225,7 +229,7 @@ public var visible: Bool = true
 在解析出的颜色之上相乘的不透明度，取值 `0..1`。
 
 ```cangjie
-public var opacity: Float64 = 1.0
+public mut prop opacity: Float64
 ```
 
 ### explicitColor

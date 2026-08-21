@@ -205,7 +205,7 @@ public func saveImage(path: String): Unit
 **异常**
 
 - [`PlotException`](core/PlotException.md) — 没有已打开的窗口或画布，导出尺寸小于 `1.0`，临时 BMP 无法解码，或绘图期间触发 plot 侧的参数、状态校验。
-- `CuiException` — sdl 渲染、回读像素或写入 BMP 捕获文件失败；PNG 导出中的临时捕获也属于这一类。
+- `SdlException` — sdl 渲染、回读像素或写入 BMP 捕获文件失败；PNG 导出中的临时捕获也属于这一类。
 - `FSException`（`std.fs`）— PNG 导出无法读取临时 BMP，或无法创建、截断、写入目标 PNG。BMP 导出不经过 `std.fs`。
 
 ### resetAllViews
@@ -272,7 +272,7 @@ public func show(): Unit
 **异常**
 
 - [`PlotException`](core/PlotException.md) — 本窗口已在展示中时再次调用，或绘图期间触发 plot 侧的参数、状态校验。
-- `CuiException` — sdl 初始化窗口、渲染器或文本输入失败，刷新窗口尺寸失败，或渲染、呈现期间的原生调用失败。
+- `SdlException` — sdl 初始化窗口、渲染器或文本输入失败，刷新窗口尺寸失败，或渲染、呈现期间的原生调用失败。
 
 ## 字段
 

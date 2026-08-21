@@ -4,13 +4,13 @@
 
 用两张采用相同范围和分箱数的直方图，再配一张箱线图和一张小提琴图，比较“基线”与“优化后”两组延迟。这样每种视图都实际覆盖两组数据，避免只画一组直方图却声称完成组间比较。
 
-![直方图画廊结果](../../../examples/gallery/histogram.png)
+![PlotMore 直方图示例](../../../examples/gallery/histogram.png)
 
-![箱线图画廊结果](../../../examples/gallery/boxplot.png)
+![PlotMore 箱线图示例](../../../examples/gallery/boxplot.png)
 
-![小提琴图画廊结果](../../../examples/gallery/violin.png)
+![PlotMore 小提琴图示例](../../../examples/gallery/violin.png)
 
-三张画廊图均来自 `examples/src/distribution.cj`，SHA-256 依次为 `6fdb5443b0b1867e011b293a17ca89f1c57795ee50a0dce9d896584f802bb05a`、`a9890c3fb3fe4fb897b6d581f1d0e9a6915da18106d2fb32e01d173712b31395`、`826667a6332f47e518764a7dbcd54cd822875b743fb0dd239c14b47501246a0c`。
+图片分别由 [`histogram`](../../../examples/histogram/README.md)、[`boxplot`](../../../examples/boxplot/README.md) 和 [`violin`](../../../examples/violin/README.md) 独立示例项目生成。
 
 ## 适用场景
 

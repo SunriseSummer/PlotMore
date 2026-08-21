@@ -24,7 +24,7 @@ isFinite(Float64.Inf)    // false
 
 ### floorMod
 
-把 `value` 归约到大于等于 `0` 且小于 `modulus` 的范围。仓颉的 `%` 只支持整数，而本函数保持真正 floor 取模的符号约定：负的色相向前回绕而不是向后——[`Colors.hsl`](Colors.md#hsl) 用它回绕色相。非正的 `modulus` 没有有意义的答案，直接返回 `0.0` 而不是除以它。
+将 `value` 归约到 `[0, modulus)`。仓颉的 `%` 只支持整数，本函数为浮点值实现 floor 取模；[`Colors.hsl`](Colors.md#hsl) 使用它循环处理色相。`modulus` 非正时返回 `0.0`。
 
 ```cangjie
 public func floorMod(value: Float64, modulus: Float64): Float64

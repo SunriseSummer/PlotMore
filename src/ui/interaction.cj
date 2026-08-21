@@ -3,7 +3,7 @@ package plot.ui
 import sdl.{MouseButton, Pen, Rect, UiEvent}
 import plot.axes.Axes
 import plot.canvas.Canvas
-import plot.core.{Bounds, Colors, Theme}
+import plot.core.{Bounds, Colors, Theme, absF32, minF32}
 
 /** What a drag on the plot area does. */
 public enum InteractionMode {
@@ -63,8 +63,8 @@ public class Interactions {
 
     /** The box-zoom rectangle currently being dragged. */
     public func boxRect(): Rect {
-        let x = minF(dragStartX, dragCurrentX)
-        let y = minF(dragStartY, dragCurrentY)
+        let x = minF32(dragStartX, dragCurrentX)
+        let y = minF32(dragStartY, dragCurrentY)
         Rect(x, y, absF32(dragCurrentX - dragStartX), absF32(dragCurrentY - dragStartY))
     }
 
@@ -236,21 +236,5 @@ public class Interactions {
             case Inspect => true
             case _ => false
         }
-    }
-}
-
-func minF(a: Float32, b: Float32): Float32 {
-    if (a < b) {
-        a
-    } else {
-        b
-    }
-}
-
-func absF32(value: Float32): Float32 {
-    if (value < 0.0) {
-        -value
-    } else {
-        value
     }
 }

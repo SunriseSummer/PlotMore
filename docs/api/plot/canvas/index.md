@@ -3,10 +3,10 @@
 # plot.canvas
 
 ```cangjie
-import plot.canvas.{Canvas, LineStyle, MarkerStyle}
+import plot.canvas.{Canvas, LineStyle, MarkerStyle, TextOptions, Wedge}
 ```
 
-绘制层：[`Canvas`](Canvas.md) 绘图词汇表（填充、描边、标记、文本、裁剪）与线型、标记、对齐枚举。所有图表类型都经由 `Canvas` 渲染，自定义系列或组件也在这一层落笔；它把 `sdl` 渲染器的图元包装成图表需要的形状——条带、扇形、标记字形、锚定文本。样式枚举（[`LineStyle`](LineStyle.md)、[`MarkerStyle`](MarkerStyle.md)）被 [`plot.series`](../series/index.md) 的系列类型直接复用。
+本包提供 [`Canvas`](Canvas.md) 绘制接口，以及线型、标记和文本对齐类型。`Canvas` 将 `sdl` 渲染器的基础图元封装为条带、扇形、标记和锚定文本等图表原语。自定义系列和组件也通过该接口绘制。样式类型可由 [`plot.series`](../series/index.md) 直接复用。
 
 ## 类型
 
@@ -15,6 +15,15 @@ import plot.canvas.{Canvas, LineStyle, MarkerStyle}
 | 类型 | 说明 |
 |---|---|
 | [`Canvas`](Canvas.md) | Canvas 在 `Renderer` 之上提供图表需要的填充、折线、标记、扇形和文本绘制方法。 |
+
+**结构体**
+
+| 类型 | 说明 |
+|---|---|
+| [`Wedge`](Wedge.md) | 一个环形扇形的圆心、内外半径与起止角。 |
+| [`BandGradientOptions`](BandGradientOptions.md) | 色图条带的取样区间与上下边界透明度。 |
+| [`CornerRadii`](CornerRadii.md) | 矩形四个角各自独立的圆角半径。 |
+| [`TextOptions`](TextOptions.md) | Canvas 文本原语共享的字号、对齐方式与字体样式。 |
 
 **枚举**
 

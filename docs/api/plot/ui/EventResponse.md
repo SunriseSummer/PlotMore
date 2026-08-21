@@ -4,7 +4,7 @@
 
 `plot.ui` 中的 public struct
 
-组件事件处理的结果：告知窗口事件是否已被消费、画面是否需要重绘。两个标志真正独立——悬停只改变外观而不消费事件，点击则既消费又要求重绘。三个静态工厂 [ignored](#ignored)、[repaint](#repaint)、[handled](#handled) 覆盖常见组合。
+组件事件处理结果，分别记录事件是否已消费、窗口是否需要重绘。两个标志相互独立：悬停可以只要求重绘，点击可以同时消费事件并要求重绘。[ignored](#ignored)、[repaint](#repaint) 和 [handled](#handled) 提供常用组合。
 
 ## 声明
 

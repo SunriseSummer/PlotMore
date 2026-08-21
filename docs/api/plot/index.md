@@ -6,7 +6,7 @@
 import plot.{Figure, PlotWindow, FigureExport}
 ```
 
-顶层入口：[`Figure`](Figure.md)、[`PlotWindow`](PlotWindow.md) 与 [`FigureExport`](FigureExport.md)。描述与呈现在此分开：`Figure` 是纯数据的图表描述，`PlotWindow` 在窗口中交互展示它，`FigureExport` 把它写入图像文件——三者作用于同一个图形对象。子包提供底层构件：面板与系列类型来自 [`plot.axes`](axes/index.md) 与 [`plot.series`](series/index.md)，通常与本包配合使用。
+顶层包提供 [`Figure`](Figure.md)、[`PlotWindow`](PlotWindow.md) 和 [`FigureExport`](FigureExport.md)。`Figure` 描述图形，`PlotWindow` 在窗口中显示图形，`FigureExport` 将图形写入文件。面板和数据系列分别由 [`plot.axes`](axes/index.md) 与 [`plot.series`](series/index.md) 提供。
 
 ## 类型
 
@@ -42,9 +42,9 @@ import plot.{Figure, PlotWindow, FigureExport}
 
 | 包 | 说明 |
 |---|---|
-| [`plot.core`](core/index.md) | 颜色、主题、调色板、色标、刻度、标度、投影与数值格式化，并再导出 sdl 的几何与颜色类型。 |
+| [`plot.core`](core/index.md) | 颜色、主题、调色板、色图、刻度、标度、投影与数值格式化，并再导出 `sdl` 的几何与颜色类型。 |
 | [`plot.canvas`](canvas/index.md) | 绘制层：Canvas 绘图词汇表（填充、描边、标记、文本、裁剪）与线型、标记、对齐枚举。 |
 | [`plot.image`](image/index.md) | 纯仓颉图像编解码：RGBA 缓冲、BMP 解码器与 PNG 编码器（含 deflate 与校验和实现）。 |
-| [`plot.series`](series/index.md) | Series 抽象与全部图表类型：折线、散点、阶梯、柱状、面积、直方图、箱线、小提琴、误差棒、热力图、等高线，以及描述统计函数。 |
+| [`plot.series`](series/index.md) | `Series` 抽象、折线、散点、阶梯、柱形、面积、直方图、箱线图、小提琴图、误差棒、热图、等高线和描述统计函数。 |
 | [`plot.axes`](axes/index.md) | 面板层：Panel 抽象、笛卡尔 Axes、PieAxes、RadarAxes，以及图例、颜色条与标注。 |
 | [`plot.ui`](ui/index.md) | 可选交互组件：组件抽象、工具栏、悬停读数、光标状态条与缩放/平移交互。 |

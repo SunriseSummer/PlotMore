@@ -4,13 +4,17 @@
 
 `plot.series` 中的 public class
 
-在 y、x 或两个方向上带误差棒的数据点。误差以半宽给出——从数据点到误差棒一端的距离——这正是标准差或标准误本来的形式；不对称区间用 `setYErrorRange` / `setXErrorRange`，其两个数组分别是向下（向左）与向上（向右）的距离。
+绘制带 x 方向、y 方向或双向误差棒的数据点。误差值表示数据点到误差棒端点的距离。使用 `setYErrorRange` 或 `setXErrorRange` 可设置不对称区间；两个数组分别表示向下（向左）和向上（向右）的距离。
 
 ## 声明
 
 ```cangjie
 public class ErrorBarSeries <: Series
 ```
+
+## 配置校验
+
+`markerSize` 为 `Some` 时必须有限且为正，`barWidth` 必须有限且为正，`capSize` 必须有限且非负；违反约束立即抛出 [`PlotException`](../core/PlotException.md)。`marker`、`connect` 与 `lineStyle` 由可写属性封装但不附加数值校验。
 
 ## 继承
 
@@ -235,7 +239,7 @@ public override func hitTest(px: Float32, py: Float32, projection: Projection, t
 每个数据点处的符号。取值见 [MarkerStyle](../canvas/MarkerStyle.md)。
 
 ```cangjie
-public var marker: MarkerStyle = MarkerStyle.Circle
+public mut prop marker: MarkerStyle
 ```
 
 ### markerSize
@@ -243,7 +247,7 @@ public var marker: MarkerStyle = MarkerStyle.Circle
 标记半径（逻辑像素）；`None` 跟随 `theme.markerSize`。
 
 ```cangjie
-public var markerSize: ?Float32 = None
+public mut prop markerSize: ?Float32
 ```
 
 ### barWidth
@@ -251,7 +255,7 @@ public var markerSize: ?Float32 = None
 误差棒线宽（逻辑像素）。
 
 ```cangjie
-public var barWidth: Float32 = 1.3
+public mut prop barWidth: Float32
 ```
 
 ### capSize
@@ -259,7 +263,7 @@ public var barWidth: Float32 = 1.3
 误差棒两端垂直端帽的半长（像素）；`0` 不画端帽。
 
 ```cangjie
-public var capSize: Float32 = 4.0
+public mut prop capSize: Float32
 ```
 
 ### connect
@@ -267,7 +271,7 @@ public var capSize: Float32 = 4.0
 除标记外再用线依次连接各数据点。
 
 ```cangjie
-public var connect: Bool = false
+public mut prop connect: Bool
 ```
 
 ### lineStyle
@@ -275,7 +279,7 @@ public var connect: Bool = false
 `connect` 开启时连线的线型。取值见 [LineStyle](../canvas/LineStyle.md)。
 
 ```cangjie
-public var lineStyle: LineStyle = LineStyle.Solid
+public mut prop lineStyle: LineStyle
 ```
 
 ## 另请参阅

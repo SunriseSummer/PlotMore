@@ -2,9 +2,10 @@ package plot.axes
 
 import std.collection.ArrayList
 import std.math.{cos, sin}
-import sdl.{Color, FontStyle, Pen, Rect}
-import plot.canvas.{Canvas, HAlign, VAlign, WEDGE_EDGE_WIDTH}
-import plot.core.{Colors, NumberFormat, PlotException, Theme, isFinite}
+import sdl.{Color, FontStyle, Pen, Point, Rect}
+import plot.canvas.{Canvas, HAlign, TextOptions, VAlign, WEDGE_EDGE_WIDTH, Wedge}
+import plot.core.{Colors, NumberFormat, PlotException, Theme, clampUnitF64, isFinite, maxF32, minF32, minF64}
+import plot.core.{requireNonNegativeF32, requireUnitInterval}
 import plot.series.LegendEntry
 
 /** Full turn in radians. Wedge angles are measured clockwise from twelve o'clock. */
@@ -75,12 +76,38 @@ public enum PieLabelMode {
 public class PieAxes <: Panel {
     private let slices: Array<PieSlice>
     private var total: Float64 = 0.0
+    private var innerRadiusValue: Float64 = 0.0
+    private var startAngleValue: Float64 = 0.0
+    private var labelThresholdValue: Float64 = 0.03
+    private var percentDecimalsValue: Int64 = 0
+    private var sliceGapValue: Float32 = 1.5
 
     /** Inner radius as a fraction of the outer, `0..1`. Zero is a pie; ~0.5-0.6 a donut. */
-    public var innerRadius: Float64 = 0.0
+    public mut prop innerRadius: Float64 {
+        get() {
+            innerRadiusValue
+        }
+        set(value) {
+            innerRadiusValue = requireUnitInterval("Pie innerRadius", value)
+        }
+    }
 
-    /** Where the first slice starts, in radians clockwise from twelve o'clock. */
-    public var startAngle: Float64 = 0.0
+    /**
+     * Where the first slice starts, in radians clockwise from twelve o'clock.
+     * Throws `PlotException` when assigned a non-finite angle.
+     */
+    public mut prop startAngle: Float64 {
+        get() {
+            startAngleValue
+        }
+        /** Throws `PlotException` when `value` is non-finite. */
+        set(value) {
+            if (!isFinite(value)) {
+                throw PlotException("Pie startAngle must be finite; got ${value}.")
+            }
+            startAngleValue = value
+        }
+    }
 
     /** What each slice's label shows. */
     public var labelMode: PieLabelMode = PieLabelMode.NameAndPercent
@@ -89,13 +116,38 @@ public class PieAxes <: Panel {
     public var labelsOutside: Bool = false
 
     /** Slices below this share of the total go unlabelled, since the text would not fit. */
-    public var labelThreshold: Float64 = 0.03
+    public mut prop labelThreshold: Float64 {
+        get() {
+            labelThresholdValue
+        }
+        set(value) {
+            labelThresholdValue = requireUnitInterval("Pie labelThreshold", value)
+        }
+    }
 
-    /** Decimal places on percentage labels. */
-    public var percentDecimals: Int64 = 0
+    /** Decimal places on percentage labels. Throws `PlotException` outside `0..12`. */
+    public mut prop percentDecimals: Int64 {
+        get() {
+            percentDecimalsValue
+        }
+        /** Throws `PlotException` when `value` falls outside `0..12`. */
+        set(value) {
+            if (value < 0 || value > 12) {
+                throw PlotException("Pie percentDecimals must be within 0..12; got ${value}.")
+            }
+            percentDecimalsValue = value
+        }
+    }
 
     /** Pixel gap between neighbouring slices; a small gap reads as separation without borders. */
-    public var sliceGap: Float32 = 1.5
+    public mut prop sliceGap: Float32 {
+        get() {
+            sliceGapValue
+        }
+        set(value) {
+            sliceGapValue = requireNonNegativeF32("Pie sliceGap", value)
+        }
+    }
 
     /** A caption drawn in a donut's hole — the natural spot for the total. Ignored for a pie. */
     public var donutLabel: String = ""
@@ -155,16 +207,17 @@ public class PieAxes <: Panel {
         lastRect = rect
         var area = rect.inset(PIE_PADDING)
         if (!title.isEmpty()) {
-            canvas.textAnchored(title, area.centerX(), area.y, theme.text, size: theme.titleSize, hAlign: HAlign.Center,
-                vAlign: VAlign.Top, style: FontStyle.regular.withBold())
+            canvas.textAnchored(title, Point(area.centerX(), area.y), theme.text,
+                options: TextOptions(size: theme.titleSize, hAlign: HAlign.Center, vAlign: VAlign.Top,
+                    style: FontStyle.regular.withBold()))
             let used = canvas.textHeight(size: theme.titleSize) + PIE_TITLE_GAP
             area = Rect(area.x, area.y + used, area.w, area.h - used)
         }
         let entries = legendEntries(theme)
         let (legendW, legendH) = legend.measure(canvas, entries, theme)
         match (legend.position) {
-            case OutsideRight => area = Rect(area.x, area.y, maxOf(1.0, area.w - legendW - PIE_PADDING), area.h)
-            case OutsideBottom => area = Rect(area.x, area.y, area.w, maxOf(1.0, area.h - legendH - PIE_PADDING))
+            case OutsideRight => area = Rect(area.x, area.y, maxF32(1.0, area.w - legendW - PIE_PADDING), area.h)
+            case OutsideBottom => area = Rect(area.x, area.y, area.w, maxF32(1.0, area.h - legendH - PIE_PADDING))
             case _ => ()
         }
         // Outside labels need a margin all round for the text and its leader line.
@@ -173,15 +226,15 @@ public class PieAxes <: Panel {
         } else {
             0.0f32
         }
-        let radius = minOfF(area.w, area.h) / 2.0 - margin
+        let radius = minF32(area.w, area.h) / 2.0 - margin
         if (radius <= 2.0) {
             return
         }
         let cx = area.centerX()
         let cy = area.centerY()
         drawSlices(canvas, cx, cy, radius, theme)
-        drawDonutCaption(canvas, cx, cy, radius, theme)
-        drawLegend(canvas, rect, area, theme, entries)
+        drawDonutCaption(canvas, cx, cy, theme)
+        drawPieLegend(canvas, rect, area, theme, entries)
     }
 
     /** The legend entries, one per named slice. */
@@ -200,7 +253,7 @@ public class PieAxes <: Panel {
     }
 
     private func drawSlices(canvas: Canvas, cx: Float32, cy: Float32, radius: Float32, theme: Theme): Unit {
-        let inner = Float32(clampUnitF(innerRadius)) * radius
+        let inner = Float32(clampUnitF64(innerRadius)) * radius
         var angle = startAngle
         for (i in 0..slices.size) {
             let sweep = fraction(i) * FULL_TURN
@@ -210,24 +263,23 @@ public class PieAxes <: Panel {
             // top of the requested gap to keep `sliceGap` meaning the *visible* separation.
             let effectiveGap = Float64(sliceGap + WEDGE_EDGE_WIDTH)
             let gapAngle = if (radius > 0.0) {
-                minOf(effectiveGap / Float64(radius), sweep * 0.25)
+                minF64(effectiveGap / Float64(radius), sweep * 0.25)
             } else {
                 0.0
             }
             let (ox, oy) = explodeOffset(i, angle + sweep / 2.0, radius)
-            canvas.fillWedge(cx + ox, cy + oy, inner, radius, angle + gapAngle / 2.0, angle + sweep - gapAngle / 2.0,
-                sliceColor(i, theme))
-            drawSliceLabel(canvas, cx + ox, cy + oy, inner, radius, angle + sweep / 2.0, i, theme)
+            let wedge = Wedge(Point(cx + ox, cy + oy), inner, radius, angle + gapAngle / 2.0,
+                angle + sweep - gapAngle / 2.0)
+            canvas.fillWedge(wedge, sliceColor(i, theme))
+            let geometry = PieSliceGeometry(cx + ox, cy + oy, inner, radius)
+            drawSliceLabel(canvas, geometry, angle + sweep / 2.0, i, theme)
             angle += sweep
         }
     }
 
     private func drawSliceLabel(
         canvas: Canvas,
-        cx: Float32,
-        cy: Float32,
-        inner: Float32,
-        radius: Float32,
+        geometry: PieSliceGeometry,
         midAngle: Float64,
         index: Int64,
         theme: Theme
@@ -243,9 +295,10 @@ public class PieAxes <: Panel {
         let dx = Float32(sin(midAngle))
         let dy = Float32(-cos(midAngle))
         if (labelsOutside) {
-            let from = radius
-            let to = radius + LEADER_LENGTH
-            canvas.line(cx + dx * from, cy + dy * from, cx + dx * to, cy + dy * to, Pen(width: 1.0, color: theme.axis))
+            let from = geometry.radius
+            let to = geometry.radius + LEADER_LENGTH
+            canvas.line(geometry.cx + dx * from, geometry.cy + dy * from, geometry.cx + dx * to, geometry.cy + dy * to,
+                Pen(width: 1.0, color: theme.axis))
             // Flip the anchor across the vertical so labels read outward on both sides.
             let align = if (dx >= 0.0) {
                 HAlign.Left
@@ -257,17 +310,17 @@ public class PieAxes <: Panel {
             } else {
                 -4.0f32
             }
-            canvas.textAnchored(text, cx + dx * to + nudge, cy + dy * to, theme.text, size: theme.legendSize,
-                hAlign: align, vAlign: VAlign.Middle)
+            canvas.textAnchored(text, Point(geometry.cx + dx * to + nudge, geometry.cy + dy * to), theme.text,
+                options: TextOptions(size: theme.legendSize, hAlign: align, vAlign: VAlign.Middle))
         } else {
-            let mid = (inner + radius) / 2.0
+            let mid = (geometry.inner + geometry.radius) / 2.0
             let fill = sliceColor(index, theme)
-            canvas.textAnchored(text, cx + dx * mid, cy + dy * mid, Colors.contrastText(fill), size: theme.legendSize,
-                hAlign: HAlign.Center, vAlign: VAlign.Middle)
+            canvas.textAnchored(text, Point(geometry.cx + dx * mid, geometry.cy + dy * mid), Colors.contrastText(fill),
+                options: TextOptions(size: theme.legendSize, hAlign: HAlign.Center, vAlign: VAlign.Middle))
         }
     }
 
-    private func drawDonutCaption(canvas: Canvas, cx: Float32, cy: Float32, radius: Float32, theme: Theme): Unit {
+    private func drawDonutCaption(canvas: Canvas, cx: Float32, cy: Float32, theme: Theme): Unit {
         if (donutLabel.isEmpty() || innerRadius <= 0.05) {
             return
         }
@@ -277,16 +330,16 @@ public class PieAxes <: Panel {
         } else {
             0.0f32
         }
-        canvas.textAnchored(donutLabel, cx, cy - offset, theme.text, size: theme.titleSize, hAlign: HAlign.Center,
-            vAlign: VAlign.Middle, style: FontStyle.regular.withBold())
+        canvas.textAnchored(donutLabel, Point(cx, cy - offset), theme.text,
+            options: TextOptions(size: theme.titleSize, hAlign: HAlign.Center, vAlign: VAlign.Middle,
+                style: FontStyle.regular.withBold()))
         if (hasSub) {
-            canvas.textAnchored(donutSublabel, cx, cy + offset, theme.mutedText, size: theme.legendSize,
-                hAlign: HAlign.Center, vAlign: VAlign.Middle)
+            canvas.textAnchored(donutSublabel, Point(cx, cy + offset), theme.mutedText,
+                options: TextOptions(size: theme.legendSize, hAlign: HAlign.Center, vAlign: VAlign.Middle))
         }
-        let _ = radius
     }
 
-    private func drawLegend(canvas: Canvas, rect: Rect, area: Rect, theme: Theme, entries: Array<LegendEntry>): Unit {
+    private func drawPieLegend(canvas: Canvas, rect: Rect, area: Rect, theme: Theme, entries: Array<LegendEntry>): Unit {
         if (legend.isHidden() || entries.size == 0) {
             return
         }
@@ -344,28 +397,16 @@ public class PieAxes <: Panel {
     }
 }
 
-func clampUnitF(value: Float64): Float64 {
-    if (value < 0.0) {
-        0.0
-    } else if (value > 1.0) {
-        1.0
-    } else {
-        value
-    }
-}
+struct PieSliceGeometry {
+    let cx: Float32
+    let cy: Float32
+    let inner: Float32
+    let radius: Float32
 
-func minOf(a: Float64, b: Float64): Float64 {
-    if (a < b) {
-        a
-    } else {
-        b
-    }
-}
-
-func minOfF(a: Float32, b: Float32): Float32 {
-    if (a < b) {
-        a
-    } else {
-        b
+    init(cx: Float32, cy: Float32, inner: Float32, radius: Float32) {
+        this.cx = cx
+        this.cy = cy
+        this.inner = inner
+        this.radius = radius
     }
 }

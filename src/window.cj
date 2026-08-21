@@ -1,10 +1,10 @@
 package plot
 
 import std.collection.ArrayList
-import sdl.{MouseButton, Rect, SdlWindow, UiEvent, WindowSpec}
+import sdl.{MouseButton, Point, Rect, SdlWindow, Size, UiEvent, WindowSpec}
 import sdl.dialogs.{FileDialogFilter, FileDialogOptions, FileDialogRequest, FileDialogResult, FileDialogs}
 import plot.axes.Axes
-import plot.canvas.{Canvas, HAlign, VAlign}
+import plot.canvas.{Canvas, HAlign, TextOptions, VAlign}
 import plot.core.{Colors, PlotException, Theme}
 import plot.ui.{Component, CursorStatus, HoverReadout, InteractionMode, Interactions, Placement, ToolButton, ToolIcon, 
     Toolbar}
@@ -182,14 +182,14 @@ public class PlotWindow {
         theme.action = {=> setDarkTheme(theme.active)}
         toolbar.add(theme)
 
-        addComponent(toolbar)
+        addComponent(toolbar) // cjcheck-ignore: discarded-result # addComponent returns its input for fluent external calls; this helper preserves the concrete Toolbar below.
         toolbar
     }
 
     /** Adds a cursor position readout, docked at `placement`. */
     public func addCursorStatus(placement!: Placement = Placement.BottomRight): CursorStatus {
         let status = CursorStatus(placement)
-        addComponent(status)
+        addComponent(status) // cjcheck-ignore: discarded-result # addComponent returns its input for fluent external calls; this helper preserves the concrete CursorStatus below.
         status
     }
 
@@ -232,9 +232,9 @@ public class PlotWindow {
             case None => throw PlotException("saveImage needs an open window; call it from a button or after show().")
         }
         if (isBmpPath(path)) {
-            FigureExport.saveBmp(figure, renderer, surface, path, width: exportWidth, height: exportHeight)
+            FigureExport.saveBmp(figure, renderer, surface, path, Size(exportWidth, exportHeight))
         } else {
-            FigureExport.savePng(figure, renderer, surface, path, width: exportWidth, height: exportHeight)
+            FigureExport.savePng(figure, renderer, surface, path, Size(exportWidth, exportHeight))
         }
     }
 
@@ -321,7 +321,8 @@ public class PlotWindow {
                 match (event) {
                     case UiEvent.Quit => alive = false
                     case UiEvent.WindowResized(_, _) =>
-                        let _ = host.refreshSize()
+                        // refreshSize updates the host's cached dimensions; its returned snapshot duplicates the state read by layout.
+                        let _ = host.refreshSize() // cjcheck-ignore: ignore-result # the cache-update side effect is required, while layout reads host.width/height directly.
                         dirty = true
                     case _ => routeEvent(event)
                 }
@@ -474,7 +475,7 @@ public class PlotWindow {
         let width = Float32(host.width)
         let height = Float32(host.height)
         renderer.beginScene(width, height, figure.theme.background)
-        figure.draw(surface, Rect(0.0, 0.0, width, height))
+        figure.render(surface, Rect(0.0, 0.0, width, height))
         drawOverlays(surface)
         drawComponents(surface, Rect(0.0, 0.0, width, height))
         drawToast(surface, Rect(0.0, 0.0, width, height))
@@ -562,8 +563,8 @@ public class PlotWindow {
             Colors.hex("#111827")
         }
         surface.fillRoundedRect(frame, height / 2.0, Colors.fade(fill, 0.95))
-        surface.textAnchored(toastText, frame.centerX(), frame.centerY(), Colors.contrastText(fill),
-            size: theme.annotationSize, hAlign: HAlign.Center, vAlign: VAlign.Middle)
+        surface.textAnchored(toastText, Point(frame.centerX(), frame.centerY()), Colors.contrastText(fill),
+            options: TextOptions(size: theme.annotationSize, hAlign: HAlign.Center, vAlign: VAlign.Middle))
     }
 
     private func toastActive(): Bool {

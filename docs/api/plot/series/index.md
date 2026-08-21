@@ -6,7 +6,7 @@
 import plot.series.{LineSeries, ScatterSeries, BarSeries}
 ```
 
-[`Series`](Series.md) 抽象与全部图表类型：折线、散点、阶梯、柱状、面积、直方图、箱线、小提琴、误差棒、热力图、等高线，以及描述统计函数。每种图表都是 `Series` 的子类，加入 [`Axes`](../axes/Axes.md) 后由面板统一驱动：报告数据区间、经由 [`Projection`](../core/Projection.md) 绘制、贡献图例条目。多系列之间的关系（并排分组、堆叠）由 [`BarGroup`](BarGroup.md) 与 [`AreaStack`](AreaStack.md) 这样的构建器安排，而不是在单个系列上配置。饼图与雷达图不在此包——它们没有笛卡尔标度，是 [`plot.axes`](../axes/index.md) 中的独立面板类型。
+本包提供 [`Series`](Series.md) 抽象、笛卡尔图表类型和描述统计工具。系列加入 [`Axes`](../axes/Axes.md) 后，由面板统一计算范围、完成投影并绘制图例。并列、堆叠等多系列布局由 [`BarGroup`](BarGroup.md) 和 [`AreaStack`](AreaStack.md) 负责。饼图与雷达图没有笛卡尔标度，属于 [`plot.axes`](../axes/index.md) 中的独立面板类型。
 
 ## 类型
 
@@ -27,7 +27,7 @@ import plot.series.{LineSeries, ScatterSeries, BarSeries}
 | [`BoxPlotSeries`](BoxPlotSeries.md) | 位于整数类别位置的 Tukey 箱线图系列，每组一个箱。 |
 | [`ViolinSeries`](ViolinSeries.md) | 小提琴图系列：每组样本的核密度估计沿类别位置左右镜像成对称轮廓。 |
 | [`ErrorBarSeries`](ErrorBarSeries.md) | 在 y、x 或两个方向上带误差棒的数据点。 |
-| [`HeatmapSeries`](HeatmapSeries.md) | 规则网格上的二维标量场，经色标映射为色块矩阵。 |
+| [`HeatmapSeries`](HeatmapSeries.md) | 规则网格上的二维标量场，经色图映射为色块矩阵。 |
 | [`ContourSeries`](ContourSeries.md) | 用行进方格（marching squares）在二维标量场上追踪等值线的系列。 |
 | [`Stats`](Stats.md) | 分布类图表使用的描述统计工具集。 |
 

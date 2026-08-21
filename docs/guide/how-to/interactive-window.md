@@ -27,7 +27,7 @@ window.addCursorStatus()
 window.show()
 ```
 
-时间序列常只需沿 x 方向导航。下面变化在 `show()` 之前锁定 y 视图，并设置导出按钮的默认文件名和尺寸。它改变导航约束与交付行为，而不只是改变外观。
+时间序列通常只需沿 x 方向导航。以下代码在 `show()` 之前锁定 y 视图，并设置导出按钮的默认文件名和尺寸。
 
 ```cangjie role=variation
 window.interactions.lockY = true
@@ -43,7 +43,7 @@ window.showStatus("纵轴已锁定：滚轮只缩放横轴")
 
 ## 常见错误
 
-在无桌面显示环境运行会导致窗口初始化失败；把 `show` 当作立即返回函数，会让后续批处理迟迟不执行。HoverReadout 读取附近真实数据点，CursorStatus 读取任意光标位置，两者数值不同不代表错误。只添加 Toolbar 对象却没有 `window.addComponent`，或手工按钮忘记设置 action，也会得到看得见但不工作的界面。
+缺少桌面显示环境时，窗口初始化会失败。`show` 只有在窗口关闭后才返回，因此后续批处理会等待。`HoverReadout` 读取附近数据点，`CursorStatus` 读取任意光标位置，两者数值可以不同。自定义工具栏必须通过 `window.addComponent` 加入窗口，每个按钮也必须设置 `action`。
 
 ## 相关 API
 

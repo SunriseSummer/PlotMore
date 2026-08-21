@@ -3,7 +3,7 @@ package plot.series
 import std.collection.ArrayList
 import sdl.{Pen, Point}
 import plot.canvas.{Canvas, LineStyle, MarkerStyle}
-import plot.core.{Bounds, Colors, Projection, Theme}
+import plot.core.{Bounds, Colors, PlotException, Projection, Theme, isFinite, requirePositiveF32, requireUnitInterval}
 
 /** Where a step series changes level between two samples. */
 public enum StepWhere {
@@ -30,6 +30,9 @@ public enum StepWhere {
 public class StepSeries <: Series {
     private let xs: Array<Float64>
     private let ys: Array<Float64>
+    private var markerValue: MarkerStyle = MarkerStyle.NoMarker
+    private var widthValue: ?Float32 = None
+    private var fillOpacityValue: Float64 = 0.18
 
     /** Where the level changes between samples. */
     public var changeAt: StepWhere = StepWhere.Post
@@ -38,16 +41,40 @@ public class StepSeries <: Series {
     public var style: LineStyle = LineStyle.Solid
 
     /** The glyph at each sample. */
-    public var marker: MarkerStyle = MarkerStyle.NoMarker
+    public mut prop marker: MarkerStyle {
+        get() {
+            markerValue
+        }
+        set(value) {
+            markerValue = value
+        }
+    }
 
     /** Line width; `None` follows `theme.lineWidth`. */
-    public var width: ?Float32 = None
+    public mut prop width: ?Float32 {
+        get() {
+            widthValue
+        }
+        set(value) {
+            widthValue = match (value) {
+                case Some(lineWidth) => Some(requirePositiveF32("Step width", lineWidth))
+                case None => None
+            }
+        }
+    }
 
     /** Fills between the steps and this baseline when set. */
     public var fillTo: ?Float64 = None
 
     /** Fill opacity at the step edge. */
-    public var fillOpacity: Float64 = 0.18
+    public mut prop fillOpacity: Float64 {
+        get() {
+            fillOpacityValue
+        }
+        set(value) {
+            fillOpacityValue = requireUnitInterval("Step fillOpacity", value)
+        }
+    }
 
     /**
      * Throws `PlotException` when `xs` and `ys` differ in length.
@@ -71,13 +98,7 @@ public class StepSeries <: Series {
     }
 
     public func dataBounds(): ?(Bounds, Bounds) {
-        match (pairedBounds(xs, ys)) {
-            case Some((bx, by)) => match (fillTo) {
-                case Some(baseline) => Some((bx, by.union(Bounds.of(baseline, baseline))))
-                case None => Some((bx, by))
-            }
-            case None => None
-        }
+        pairedBoundsIncludingBaseline(xs, ys, fillTo)
     }
 
     public func draw(canvas: Canvas, projection: Projection, theme: Theme): Unit {
@@ -98,12 +119,13 @@ public class StepSeries <: Series {
             canvas.styledPolyline(path, Pen(width: width ?? theme.lineWidth, color: color), style)
             if (!marker.isHidden()) {
                 for (point in run) {
-                    canvas.marker(marker, point.x, point.y, theme.markerSize, color)
+                    canvas.marker(marker, point, theme.markerSize, color)
                 }
             }
         }
     }
 
+    /** Builds a step-line and optional fill swatch, or no entry when this series has no label. */
     public override func legend(theme: Theme): Array<LegendEntry> {
         if (label.isEmpty()) {
             return []
@@ -127,8 +149,9 @@ public class StepSeries <: Series {
         ]
     }
 
+    /** Returns the original step-series sample nearest the pixel. */
     public override func hitTest(px: Float32, py: Float32, projection: Projection, theme: Theme): ?HitResult {
-        nearestPoint(xs, ys, px, py, projection, label, resolveColor(theme))
+        nearestPoint(xs, ys, Point(px, py), projection, HitStyle(label, resolveColor(theme)))
     }
 
     // Expands samples into the corner points the chosen step convention implies.
@@ -162,18 +185,49 @@ public class StepSeries <: Series {
 public class StemSeries <: Series {
     private let xs: Array<Float64>
     private let ys: Array<Float64>
+    private var baselineValue: Float64 = 0.0
+    private var stemWidthValue: Float32 = 1.4
+    private var markerSizeValue: ?Float32 = None
 
-    /** The value stems rise from. */
-    public var baseline: Float64 = 0.0
+    /** The value stems rise from. Throws `PlotException` when assigned a non-finite value. */
+    public mut prop baseline: Float64 {
+        get() {
+            baselineValue
+        }
+        /** Throws `PlotException` when `value` is non-finite. */
+        set(value) {
+            if (!isFinite(value)) {
+                throw PlotException("Stem baseline must be finite; got ${value}.")
+            }
+            baselineValue = value
+        }
+    }
 
     /** The glyph capping each stem. */
     public var marker: MarkerStyle = MarkerStyle.Circle
 
     /** Stem width in logical pixels. */
-    public var stemWidth: Float32 = 1.4
+    public mut prop stemWidth: Float32 {
+        get() {
+            stemWidthValue
+        }
+        set(value) {
+            stemWidthValue = requirePositiveF32("Stem stemWidth", value)
+        }
+    }
 
     /** Marker radius; `None` follows `theme.markerSize`. */
-    public var markerSize: ?Float32 = None
+    public mut prop markerSize: ?Float32 {
+        get() {
+            markerSizeValue
+        }
+        set(value) {
+            markerSizeValue = match (value) {
+                case Some(size) => Some(requirePositiveF32("Stem markerSize", size))
+                case None => None
+            }
+        }
+    }
 
     /** Draws the baseline itself. */
     public var showBaseline: Bool = true
@@ -190,10 +244,7 @@ public class StemSeries <: Series {
     }
 
     public func dataBounds(): ?(Bounds, Bounds) {
-        match (pairedBounds(xs, ys)) {
-            case Some((bx, by)) => Some((bx, by.union(Bounds.of(baseline, baseline))))
-            case None => None
-        }
+        pairedBoundsIncludingBaseline(xs, ys, Some(baseline))
     }
 
     public func draw(canvas: Canvas, projection: Projection, theme: Theme): Unit {
@@ -210,10 +261,11 @@ public class StemSeries <: Series {
             }
             let pixel = projection.pixel(xs[i], ys[i])
             canvas.line(pixel.x, baseY, pixel.x, pixel.y, pen)
-            canvas.marker(marker, pixel.x, pixel.y, size, color)
+            canvas.marker(marker, pixel, size, color)
         }
     }
 
+    /** Builds a stem-and-marker swatch, or no entry when this series has no label. */
     public override func legend(theme: Theme): Array<LegendEntry> {
         if (label.isEmpty()) {
             return []
@@ -226,12 +278,13 @@ public class StemSeries <: Series {
             LegendEntry(label, color) {
                 canvas, rect, _ =>
                     canvas.line(rect.centerX(), rect.bottom(), rect.centerX(), rect.y + 2.0, pen)
-                    canvas.marker(glyph, rect.centerX(), rect.y + 2.0, size, color)
+                    canvas.marker(glyph, Point(rect.centerX(), rect.y + 2.0), size, color)
             }
         ]
     }
 
+    /** Returns the finite stem sample nearest the pixel. */
     public override func hitTest(px: Float32, py: Float32, projection: Projection, theme: Theme): ?HitResult {
-        nearestPoint(xs, ys, px, py, projection, label, resolveColor(theme))
+        nearestPoint(xs, ys, Point(px, py), projection, HitStyle(label, resolveColor(theme)))
     }
 }

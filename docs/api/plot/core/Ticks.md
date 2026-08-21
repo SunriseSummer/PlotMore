@@ -87,7 +87,7 @@ public static func niceStep(rawStep: Float64): Float64
 
 ### linear
 
-返回覆盖 `bounds` 的主刻度，数量大致为 `target` 个。数量刻意近似：严格兑现会要求不圆整的步长。标签由 [`NumberFormat.tick`](NumberFormat.md#tick) 按步长生成。无法安全落刻度的区间——跨度为无穷，或步数超过一万——返回空数组而不是崩溃。
+返回覆盖 `bounds` 的主刻度，数量以 `target` 为近似目标。步长会调整为易读数值，因此实际数量可能不同。标签由 [`NumberFormat.tick`](NumberFormat.md#tick) 根据步长生成。区间跨度为无穷或预计步数超过一万时返回空数组。
 
 ```cangjie
 public static func linear(bounds: Bounds, target!: Int64 = 6): Array<Tick>
@@ -148,7 +148,7 @@ public static func log10Scale(bounds: Bounds, minorTicks!: Bool = true): Array<T
 
 **异常**
 
-- [`PlotException`](PlotException.md) — `bounds` 到达零或以下时抛出——对数轴无法表达；两端存在非有限值时同样抛出，而不是在内部整数转换处崩溃。
+- [`PlotException`](PlotException.md) — `bounds` 包含非正值或非有限端点时抛出。
 
 ### nice
 

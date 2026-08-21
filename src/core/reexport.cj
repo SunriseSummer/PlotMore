@@ -25,4 +25,4 @@ public import sdl.FontStyle
 public import sdl.Renderer
 
 /* Raised by the sdl layer on a native failure; callers catching plot errors need to name it too. */
-public import sdl.CuiException
+public import sdl.SdlException

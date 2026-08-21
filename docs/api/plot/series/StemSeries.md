@@ -12,6 +12,10 @@
 public class StemSeries <: Series
 ```
 
+## 配置校验
+
+`baseline` 必须有限，`stemWidth` 必须有限且为正，`markerSize` 为 `Some` 时必须有限且为正；违反约束立即抛出 [`PlotException`](../core/PlotException.md)。
+
 ## 继承
 
 - 父类：[Series](Series.md)
@@ -157,7 +161,7 @@ public override func hitTest(px: Float32, py: Float32, projection: Projection, t
 茎干升起的基准值。
 
 ```cangjie
-public var baseline: Float64 = 0.0
+public mut prop baseline: Float64
 ```
 
 ### marker
@@ -173,7 +177,7 @@ public var marker: MarkerStyle = MarkerStyle.Circle
 茎干线宽（逻辑像素）。
 
 ```cangjie
-public var stemWidth: Float32 = 1.4
+public mut prop stemWidth: Float32
 ```
 
 ### markerSize
@@ -181,7 +185,7 @@ public var stemWidth: Float32 = 1.4
 标记半径（逻辑像素）；`None` 跟随 `theme.markerSize`。
 
 ```cangjie
-public var markerSize: ?Float32 = None
+public mut prop markerSize: ?Float32
 ```
 
 ### showBaseline

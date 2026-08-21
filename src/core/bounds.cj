@@ -84,7 +84,7 @@ public struct Bounds <: ToString & Equatable<Bounds> {
 
     /** The smallest bounds covering both intervals. */
     public func union(other: Bounds): Bounds {
-        Bounds(min2(low, other.low), max2(high, other.high))
+        Bounds(minF64(low, other.low), maxF64(high, other.high))
     }
 
     /** Grows the interval by `fraction` of its span on both sides (0.05 = 5% headroom each side). */
@@ -130,6 +130,7 @@ public struct Bounds <: ToString & Equatable<Bounds> {
     }
 
     public operator func ==(other: Bounds): Bool {
+        // cjcheck-ignore: float-equal # Equatable must stay transitive; Bounds equality is exact structural identity, while approximate comparisons belong at numeric call sites.
         low == other.low && high == other.high
     }
 
@@ -141,20 +142,4 @@ public struct Bounds <: ToString & Equatable<Bounds> {
 /** True when `value` is neither NaN nor infinite — the guard every data ingest path runs first. */
 public func isFinite(value: Float64): Bool {
     !value.isNaN() && !value.isInf()
-}
-
-func min2(a: Float64, b: Float64): Float64 {
-    if (a < b) {
-        a
-    } else {
-        b
-    }
-}
-
-func max2(a: Float64, b: Float64): Float64 {
-    if (a > b) {
-        a
-    } else {
-        b
-    }
 }

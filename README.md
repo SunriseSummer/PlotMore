@@ -11,7 +11,7 @@
 
 - [入门指南](docs/guide/index.md)
 - [API 参考](docs/api/index.md)
-- [示例集合](examples/)：28 个典型图表绘制示例，快速参考复用。
+- [示例集合](examples/)：29 个相互独立的仓颉项目，可按图表类型单独阅读、构建和运行。
 
 ## 开发环境
 
@@ -34,16 +34,17 @@ import plot.{Figure, PlotWindow}
 import plot.series.LineSeries
 
 main() {
-    let (figure, axes) = Figure.single(title: "阻尼振荡")
-    axes.xLabel = "时间 (s)"
-    axes.yLabel = "振幅"
+    let (figure, axes) = Figure.single(title: "市场行情")
+    axes.xLabel = "时间"
+    axes.yLabel = "价格"
 
-    let series = LineSeries(times, values, label: "通道 1")
-    series.fillTo = Some(0.0)
+    let weeks = [1.0, 2.0, 3.0, 4.0, 5.0]
+    let users = [120.0, 138.0, 151.0, 147.0, 169.0]
+    let series = LineSeries(weeks, users)
+
     axes.add(series)
 
     let window = PlotWindow(figure)
-    window.addStandardToolbar()   // 保存 / 缩放 / 平移 / 复位 / 网格 / 主题
     window.show()
 }
 ```

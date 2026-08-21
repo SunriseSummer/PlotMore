@@ -138,6 +138,6 @@ public static func vivid(): Palette
 
 ## 另请参阅
 
-- [`Colormap`](Colormap.md) — 连续取色的色标。
+- [`Colormap`](Colormap.md) — 连续取色的色图。
 - [`Theme.palette`](Theme.md#palette) — 主题携带的分类调色板（默认 `modern()`，暗色主题用 `vivid()`）。
 - [`Colors`](Colors.md) — 逐个构造与调整颜色。

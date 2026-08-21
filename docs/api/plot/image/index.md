@@ -6,7 +6,7 @@
 import plot.image.{ImageBuffer, Bmp, Png}
 ```
 
-纯仓颉图像编解码：RGBA 缓冲、BMP 解码器与 PNG 编码器（含 deflate 与校验和实现）。它存在的原因是导出链路：`sdl` 渲染器只能把渲染目标截取为 BMP 文件，而工具链没有 zlib 绑定，于是 [`FigureExport`](../FigureExport.md) 用 [`Bmp`](Bmp.md) 读回截屏、用 [`Png`](Png.md) 重编码写盘。deflate 压缩与 CRC-32/Adler-32 校验和是包内实现细节，不对外公开。
+本包提供 RGBA 图像缓冲、BMP 解码和 PNG 编码。导出 PNG 时，[`FigureExport`](../FigureExport.md) 先通过 `sdl` 捕获 BMP，再由 [`Bmp`](Bmp.md) 解码并交给 [`Png`](Png.md) 编码。deflate 压缩及 CRC-32、Adler-32 校验属于内部实现。
 
 ## 类型
 

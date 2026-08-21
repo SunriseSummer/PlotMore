@@ -76,7 +76,7 @@ main(): Unit {
 |---|---|
 | [`levelCount`](#levelcount) | 未显式设置等值时自动放置的等值数量目标。 |
 | [`lineWidth`](#linewidth) | 等值线宽度，单位逻辑像素。 |
-| [`map`](#map) | 按等值高低经色标取线色；`None` 时全部线条用系列颜色。 |
+| [`map`](#map) | 按等值高低从色图取线条颜色；`None` 时使用系列颜色。 |
 | [`showLabels`](#showlabels) | 在每个等值的第一条线段旁打印其数值。 |
 
 ## 构造函数
@@ -203,7 +203,7 @@ public func draw(canvas: Canvas, projection: Projection, theme: Theme): Unit
 
 ### legend
 
-本系列贡献的图例条目；标签为空时为空数组。色样画成两个嵌套圆环——比直线更能读作等值线；设有色标时圆环取色标采样。
+返回本系列的图例条目；标签为空时返回空数组。色样使用两个嵌套圆环表示等值线；设置色图时，圆环颜色取自色图采样。
 
 ```cangjie
 public override func legend(theme: Theme): Array<LegendEntry>
@@ -249,7 +249,7 @@ public var lineWidth: Float32 = 1.4
 
 ### map
 
-按等值高低经色标取线色；`None` 时全部线条用系列颜色。默认 `None`——此时低等值按序淡出，让嵌套层次仍然可读。色标类型见 [Colormap](../core/Colormap.md)。
+按等值高低从色图取线条颜色；`None` 时使用系列颜色。默认为 `None`，此时较低等值使用更低的不透明度。色图类型见 [Colormap](../core/Colormap.md)。
 
 ```cangjie
 public var map: ?Colormap = None

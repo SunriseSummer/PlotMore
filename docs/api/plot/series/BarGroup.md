@@ -89,7 +89,7 @@ public static func grouped(series: Array<BarSeries>): Array<BarSeries>
 
 ### stacked
 
-把各系列按实参顺序堆叠，每个系列从前一个结束的位置继续。正值与负值各自独立地背离基线累计——混合符号的堆叠从零向上下两个方向生长，而不是相互抵消成一团无法阅读的重叠。非有限值不计入累计；每个系列的槽位同时被重置为独占整个类别带。空数组原样返回。
+按参数顺序堆叠系列，每个系列从前一个系列的终点开始。正值和负值分别从基线向两个方向累计，不会互相抵消。非有限值不参与累计；每个系列的槽位会重置为占满整个类别带。传入空数组时原样返回。
 
 ```cangjie
 public static func stacked(series: Array<BarSeries>): Array<BarSeries>

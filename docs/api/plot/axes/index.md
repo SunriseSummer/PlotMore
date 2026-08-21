@@ -6,7 +6,7 @@
 import plot.axes.{Axes, PieAxes, RadarAxes}
 ```
 
-面板层：[`Panel`](Panel.md) 抽象、笛卡尔 [`Axes`](Axes.md)、[`PieAxes`](PieAxes.md)、[`RadarAxes`](RadarAxes.md)，以及图例、颜色条与标注。[`Figure`](../Figure.md) 按网格排布面板并把矩形交给每个面板，矩形内如何绘制完全由面板自定——这正是 `Axes`、`PieAxes` 与 `RadarAxes` 能共处一图的接缝。数据系列本身在 [`plot.series`](../series/index.md)；本包提供承载它们的坐标面板，以及叠加其上的[标注](Annotation.md)、[图例](Legend.md)与[颜色条](ColorBar.md)。
+本包提供 [`Panel`](Panel.md) 抽象、笛卡尔 [`Axes`](Axes.md)、[`PieAxes`](PieAxes.md)、[`RadarAxes`](RadarAxes.md)，以及图例、颜色条和标注。[`Figure`](../Figure.md) 负责网格布局，每个面板负责在分配到的矩形内绘制内容。普通数据系列位于 [`plot.series`](../series/index.md)。
 
 ## 类型
 

@@ -12,6 +12,10 @@
 public class StepSeries <: Series
 ```
 
+## 配置校验
+
+`width` 为 `Some` 时必须有限且为正，`fillOpacity` 必须是有限的 `0..1` 值；违反约束立即抛出 [`PlotException`](../core/PlotException.md)。`marker` 由可写属性封装但不附加数值校验。
+
 ## 继承
 
 - 父类：[Series](Series.md)
@@ -190,7 +194,7 @@ public var style: LineStyle = LineStyle.Solid
 每个采样点处的符号；默认 `NoMarker`。取值见 [MarkerStyle](../canvas/MarkerStyle.md)。
 
 ```cangjie
-public var marker: MarkerStyle = MarkerStyle.NoMarker
+public mut prop marker: MarkerStyle
 ```
 
 ### width
@@ -198,7 +202,7 @@ public var marker: MarkerStyle = MarkerStyle.NoMarker
 线宽（逻辑像素）；`None` 跟随 `theme.lineWidth`。
 
 ```cangjie
-public var width: ?Float32 = None
+public mut prop width: ?Float32
 ```
 
 ### fillTo
@@ -214,7 +218,7 @@ public var fillTo: ?Float64 = None
 台阶一侧的填充不透明度。
 
 ```cangjie
-public var fillOpacity: Float64 = 0.18
+public mut prop fillOpacity: Float64
 ```
 
 ## 另请参阅

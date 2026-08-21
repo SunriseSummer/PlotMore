@@ -1,8 +1,9 @@
 package plot.series
 
-import sdl.{Color, Rect}
-import plot.canvas.{Canvas, HAlign, VAlign}
-import plot.core.{Bounds, Colors, NumberFormat, PlotException, Projection, Theme, isFinite}
+import sdl.{Color, Point, Rect}
+import plot.canvas.{Canvas, CornerRadii, HAlign, TextOptions, VAlign}
+import plot.core.{Bounds, Colors, NumberFormat, PlotException, Projection, Theme}
+import plot.core.{absF32, isFinite, maxF64, minF32, minF64, requireNonNegativeF32, requireUnitInterval}
 
 /** Which way bars grow. */
 public enum BarOrientation {
@@ -30,15 +31,31 @@ public enum BarOrientation {
  */
 public class BarSeries <: Series {
     private let values: Array<Float64>
+    private var bandFractionValue: Float64 = 0.7
+    private var cornerRadiusValue: Float32 = 3.0
 
     /** Which way the bars grow. Must match how the owning axes assigned its scales. */
     public var orientation: BarOrientation = BarOrientation.Vertical
 
     /** Fraction of the category band the bar occupies, `0..1`. The remainder is the gap. */
-    public var bandFraction: Float64 = 0.7
+    public mut prop bandFraction: Float64 {
+        get() {
+            bandFractionValue
+        }
+        set(value) {
+            bandFractionValue = requireUnitInterval("Bar bandFraction", value)
+        }
+    }
 
     /** Corner rounding on the bar's growing end, in logical pixels. */
-    public var cornerRadius: Float32 = 3.0
+    public mut prop cornerRadius: Float32 {
+        get() {
+            cornerRadiusValue
+        }
+        set(value) {
+            cornerRadiusValue = requireNonNegativeF32("Bar cornerRadius", value)
+        }
+    }
 
     /** The value bars grow from; usually zero. */
     public var baseline: Float64 = 0.0
@@ -110,12 +127,12 @@ public class BarSeries <: Series {
             let bottom = stackBaseAt(i)
             let top = bottom + values[i]
             if (!seen) {
-                low = minOf(baseline, minOf(bottom, top))
-                high = maxOf(baseline, maxOf(bottom, top))
+                low = minF64(baseline, minF64(bottom, top))
+                high = maxF64(baseline, maxF64(bottom, top))
                 seen = true
             } else {
-                low = minOf(low, minOf(bottom, top))
-                high = maxOf(high, maxOf(bottom, top))
+                low = minF64(low, minF64(bottom, top))
+                high = maxF64(high, maxF64(bottom, top))
             }
         }
         if (!seen) {
@@ -146,6 +163,7 @@ public class BarSeries <: Series {
         }
     }
 
+    /** Returns the bar containing the pixel, including its formatted category and value. */
     public override func hitTest(px: Float32, py: Float32, projection: Projection, theme: Theme): ?HitResult {
         for (i in 0..values.size) {
             if (!isFinite(values[i])) {
@@ -184,13 +202,13 @@ public class BarSeries <: Series {
                 let x2 = projection.pixelX(center + half)
                 let y1 = projection.pixelY(bottom)
                 let y2 = projection.pixelY(top)
-                Rect(minOfF(x1, x2), minOfF(y1, y2), absF(x2 - x1), absF(y2 - y1))
+                Rect(minF32(x1, x2), minF32(y1, y2), absF32(x2 - x1), absF32(y2 - y1))
             case Horizontal =>
                 let y1 = projection.pixelY(center - half)
                 let y2 = projection.pixelY(center + half)
                 let x1 = projection.pixelX(bottom)
                 let x2 = projection.pixelX(top)
-                Rect(minOfF(x1, x2), minOfF(y1, y2), absF(x2 - x1), absF(y2 - y1))
+                Rect(minF32(x1, x2), minF32(y1, y2), absF32(x2 - x1), absF32(y2 - y1))
         }
     }
 
@@ -207,7 +225,7 @@ public class BarSeries <: Series {
      * what stops a tiny value from rendering as a circle.
      */
     private func drawBar(canvas: Canvas, rect: Rect, fill: Color, positive: Bool): Unit {
-        let radius = minOfF(cornerRadius, minOfF(rect.w, rect.h) / 2.0)
+        let radius = minF32(cornerRadius, minF32(rect.w, rect.h) / 2.0)
         if (radius <= 0.5) {
             canvas.fillRect(rect, fill)
             return
@@ -215,19 +233,15 @@ public class BarSeries <: Series {
         match (orientation) {
             case Vertical =>
                 if (positive) {
-                    canvas.fillPerCornerRect(rect, fill, topLeft: radius, topRight: radius, bottomRight: 0.0,
-                        bottomLeft: 0.0)
+                    canvas.fillPerCornerRect(rect, fill, CornerRadii(topLeft: radius, topRight: radius))
                 } else {
-                    canvas.fillPerCornerRect(rect, fill, topLeft: 0.0, topRight: 0.0, bottomRight: radius,
-                        bottomLeft: radius)
+                    canvas.fillPerCornerRect(rect, fill, CornerRadii(bottomRight: radius, bottomLeft: radius))
                 }
             case Horizontal =>
                 if (positive) {
-                    canvas.fillPerCornerRect(rect, fill, topLeft: 0.0, topRight: radius, bottomRight: radius,
-                        bottomLeft: 0.0)
+                    canvas.fillPerCornerRect(rect, fill, CornerRadii(topRight: radius, bottomRight: radius))
                 } else {
-                    canvas.fillPerCornerRect(rect, fill, topLeft: radius, topRight: 0.0, bottomRight: 0.0,
-                        bottomLeft: radius)
+                    canvas.fillPerCornerRect(rect, fill, CornerRadii(topLeft: radius, bottomLeft: radius))
                 }
         }
     }
@@ -256,8 +270,8 @@ public class BarSeries <: Series {
                 } else {
                     VAlign.Top
                 }
-                canvas.textAnchored(text, rect.centerX(), y, labelColor(theme, inside), size: theme.annotationSize,
-                    hAlign: HAlign.Center, vAlign: align)
+                canvas.textAnchored(text, Point(rect.centerX(), y), labelColor(theme, inside),
+                    options: TextOptions(size: theme.annotationSize, hAlign: HAlign.Center, vAlign: align))
             case Horizontal =>
                 let x = if (inside) {
                     rect.centerX()
@@ -273,8 +287,8 @@ public class BarSeries <: Series {
                 } else {
                     HAlign.Right
                 }
-                canvas.textAnchored(text, x, rect.centerY(), labelColor(theme, inside), size: theme.annotationSize,
-                    hAlign: align, vAlign: VAlign.Middle)
+                canvas.textAnchored(text, Point(x, rect.centerY()), labelColor(theme, inside),
+                    options: TextOptions(size: theme.annotationSize, hAlign: align, vAlign: VAlign.Middle))
         }
     }
 
@@ -346,6 +360,7 @@ public class BarGroup {
         series
     }
 
+    /* Throws `PlotException` when grouped series do not describe the same category count. */
     private static func requireUniformCounts(series: Array<BarSeries>, context: String): Unit {
         if (series.size <= 1) {
             return
@@ -358,37 +373,5 @@ public class BarGroup {
                         "series 0 has ${expected} and series ${i} has ${series[i].count()}.")
             }
         }
-    }
-}
-
-func minOf(a: Float64, b: Float64): Float64 {
-    if (a < b) {
-        a
-    } else {
-        b
-    }
-}
-
-func maxOf(a: Float64, b: Float64): Float64 {
-    if (a > b) {
-        a
-    } else {
-        b
-    }
-}
-
-func minOfF(a: Float32, b: Float32): Float32 {
-    if (a < b) {
-        a
-    } else {
-        b
-    }
-}
-
-func absF(value: Float32): Float32 {
-    if (value < 0.0) {
-        -value
-    } else {
-        value
     }
 }

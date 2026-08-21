@@ -4,7 +4,7 @@
 
 `plot.ui` 中的 public class
 
-笛卡尔面板上的缩放、平移与框选缩放交互。全部通过改写坐标轴的视图区间实现，因此与任何图表类型自动组合。[PlotWindow](../PlotWindow.md) 内建一个实例（`interactions` 字段）并把窗口事件路由给它，多数用户只需设置本类的开关字段。
+处理笛卡尔面板的滚轮缩放、拖动平移和框选缩放。所有操作都通过修改坐标轴的视图区间实现，不修改系列数据。[PlotWindow](../PlotWindow.md) 通过 `interactions` 字段提供默认实例，并将窗口事件路由到该实例。
 
 ## 声明
 
@@ -14,11 +14,11 @@ public class Interactions
 
 ## 说明
 
-一切都只改写 [Axes](../axes/Axes.md) 的视图区间：[handle](#handle) 经 [Axes.setView](../axes/Axes.md#setview) 写入，系列经投影绘制、投影读取视图，所以每种图表类型都天然支持缩放与平移。[Axes.resetView](../axes/Axes.md#resetview)（或 [PlotWindow.resetAllViews](../PlotWindow.md#resetallviews)）丢弃视图，坐标轴回到作者设定的范围或自动适配。
+交互只修改 [Axes](../axes/Axes.md) 的视图区间。[handle](#handle) 通过 [Axes.setView](../axes/Axes.md#setview) 写入新视图，系列数据保持不变。[Axes.resetView](../axes/Axes.md#resetview) 或 [PlotWindow.resetAllViews](../PlotWindow.md#resetallviews) 可清除临时视图，使坐标轴恢复显式范围或自动范围。
 
 滚轮缩放以光标处的**数据坐标**为锚——指针下的数据点保持在指针下，否则围绕面板中心缩放就无法放大角落。每格滚轮把可见范围乘或除以 1.15（约 13%）；缩放交由各轴的 [Scale.zoomAround](../core/Scale.md#zoomaround) 在自身几何中完成，对数轴因此按对数几何缩放。拖拽平移在按下瞬间冻结区间、此后每次移动都从冻结值偏移，避免跨拖拽累计舍入漂移。
 
-关于签名中的外部类型：`handle` 的事件类型 `UiEvent`（及其中的 `MouseButton`）来自底层 sdl 库，plot.core **不**再导出它们——直接调用 `handle` 的工程需要直接依赖 sdl 才能写出 `UiEvent` 这个类型名。通常无须如此：`PlotWindow` 已负责构造并路由事件，多数用户从不亲手构造一个 `UiEvent`。
+`handle` 使用的 `UiEvent` 和 `MouseButton` 来自 `sdl`，未由 `plot.core` 再导出。直接调用事件入口时，工程需要显式依赖 `sdl`；通常由 `PlotWindow` 负责构造和路由事件。
 
 ## 示例
 

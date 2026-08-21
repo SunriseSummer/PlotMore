@@ -4,7 +4,7 @@
 
 `plot.series` 中的 public class
 
-规则网格上的二维标量场，经色标映射为色块矩阵。值按行主序存放：`value(row, column)` 位于网格位置 (column, row)，默认行 0 在*底部*，让 y 轴像其他图一样向上读；`originTop` 为天然是图像或矩阵的数据翻转这一约定。
+规则网格上的二维标量场，经色图映射为色块矩阵。数据按行主序存放：`value(row, column)` 位于网格位置 `(column, row)`。默认将第 0 行置于底部，使 y 轴向上增加；`originTop` 可将第 0 行置于顶部，以适配图像或矩阵数据。
 
 ## 声明
 
@@ -12,13 +12,17 @@
 public class HeatmapSeries <: Series
 ```
 
+## 配置校验
+
+`cellGap` 与 `cornerRadius` 必须有限且非负；`valueDecimals` 为 `Some` 时必须在 `0..12` 内。违反约束立即抛出 [`PlotException`](../core/PlotException.md)。`showValues` 由可写属性封装但不附加数值校验。
+
 ## 继承
 
 - 父类型：[Series](Series.md)
 
 ## 说明
 
-- [fillsExtent()](#fillsextent) 为 `true`：网格恰好铺满自己的矩形，坐标区不再加自动适配余量——留白会在面板边缘围出一圈底色，读作缺数据而非页边距。
+- [fillsExtent()](#fillsextent) 返回 `true`：网格填满自身矩形，坐标区不会增加自动留白，以免在边缘产生与缺失数据相似的底色区域。
 - 非有限的单元格不绘制，命中测试对它们返回 `None`——屏幕上没有对应色块可命中。
 - [dataBounds()](#databounds) 在网格中心之外各延伸半个单元格，让最外圈单元格完整落在面板内。
 
@@ -55,18 +59,18 @@ main(): Unit {
 
 | 成员 | 说明 |
 |---|---|
-| [`init(...)`](#init) | 以行主序的网格值构造热力图。 |
+| [`init(...)`](#init) | 以行主序的网格值构造热图。 |
 
 **方法**
 
 | 成员 | 说明 |
 |---|---|
-| [`static fromFunction(...)`](#fromfunction) | 在网格上采样函数 `f` 构建热力图。 |
+| [`static fromFunction(...)`](#fromfunction) | 在网格上采样函数 `f` 构建热图。 |
 | [`value(...)`](#value) | 网格单元格的值。 |
 | [`rows()`](#rows) | 网格的行数。 |
 | [`columns()`](#columns) | 网格的列数。 |
-| [`resolvedValueRange()`](#resolvedvaluerange) | 实际映射到色标上的值域——固定的 `valueRange`，或对有限数据自动适配的范围。 |
-| [`resolvedColormap(...)`](#resolvedcolormap) | 实际使用的色标——`map`，未设置时取主题的色标。 |
+| [`resolvedValueRange()`](#resolvedvaluerange) | 返回映射到色图的值域：固定的 `valueRange` 或有限数据的自动范围。 |
+| [`resolvedColormap(...)`](#resolvedcolormap) | 返回实际使用的色图；未设置 `map` 时使用主题色图。 |
 | [`dataBounds()`](#databounds) | 网格覆盖的数据区间，向外各延伸半个单元格。 |
 | [`fillsExtent()`](#fillsextent) | 恒为 `true`：网格恰好铺满其矩形，自动适配不再加余量。 |
 | [`draw(...)`](#draw) | 逐格填色绘制网格。 |
@@ -77,8 +81,8 @@ main(): Unit {
 
 | 成员 | 说明 |
 |---|---|
-| [`map`](#map) | 色标；`None` 跟随主题的 `theme.colormap`。 |
-| [`valueRange`](#valuerange) | 映射到色标两端的值域；`None` 时自动适配有限数据。 |
+| [`map`](#map) | 色图；`None` 时使用 `theme.colormap`。 |
+| [`valueRange`](#valuerange) | 映射到色图两端的值域；`None` 时自动使用有限数据范围。 |
 | [`originTop`](#origintop) | 把行 0 放在顶部（矩阵、图像风格）而非底部。 |
 | [`cellGap`](#cellgap) | 单元格之间的像素间隙。 |
 | [`cornerRadius`](#cornerradius) | 每个单元格的圆角，单位逻辑像素。 |
@@ -91,7 +95,7 @@ main(): Unit {
 
 ### init
 
-以行主序的网格值构造热力图。
+以行主序的网格值构造热图。
 
 ```cangjie
 public init(values: Array<Float64>, rows!: Int64, columns!: Int64, label!: String = "")
@@ -112,7 +116,7 @@ public init(values: Array<Float64>, rows!: Int64, columns!: Int64, label!: Strin
 
 ### fromFunction
 
-在网格上采样函数 `f` 构建热力图。这是场由解析式而非实测给出时的常见入口；`f` 是最后一个形参，因此可用尾随 lambda 形式调用：`HeatmapSeries.fromFunction(8, 8, xr, yr) { x, y => x * y }`。结果的 `xRange`/`yRange` 已设为传入的范围。
+在网格上采样函数 `f` 构建热图。`f` 是最后一个形参，可使用尾随 lambda：`HeatmapSeries.fromFunction(8, 8, xr, yr) { x, y => x * y }`。返回系列的 `xRange` 和 `yRange` 与传入范围一致。
 
 ```cangjie
 public static func fromFunction(rows: Int64, columns: Int64, xRange: Bounds, yRange: Bounds, f: (Float64, Float64) -> Float64): HeatmapSeries
@@ -169,17 +173,17 @@ public func columns(): Int64
 
 ### resolvedValueRange
 
-实际映射到色标上的值域——固定的 `valueRange`，或对有限数据自动适配的范围。数据退化（全部相同）时展开为非退化区间；完全没有有限值时为 `Bounds(0.0, 1.0)`。
+返回映射到色图的值域，即固定的 `valueRange` 或有限数据的自动范围。所有有效值相同时会扩展为非退化区间；没有有限值时返回 `Bounds(0.0, 1.0)`。
 
 ```cangjie
 public func resolvedValueRange(): Bounds
 ```
 
-**返回值** `Bounds` — 色标两端对应的值域。
+**返回值** `Bounds` — 色图两端对应的值域。
 
 ### resolvedColormap
 
-实际使用的色标——`map`，未设置时取主题的色标。
+返回实际使用的色图；未设置 `map` 时使用主题色图。
 
 ```cangjie
 public func resolvedColormap(theme: Theme): Colormap
@@ -187,9 +191,9 @@ public func resolvedColormap(theme: Theme): Colormap
 
 **参数**
 
-- `theme`: [`Theme`](../core/Theme.md) — 提供默认色标。
+- `theme`: [`Theme`](../core/Theme.md) — 提供默认色图。
 
-**返回值** [`Colormap`](../core/Colormap.md) — 生效的色标。
+**返回值** [`Colormap`](../core/Colormap.md) — 生效的色图。
 
 ### dataBounds
 
@@ -223,7 +227,7 @@ public func draw(canvas: Canvas, projection: Projection, theme: Theme): Unit
 
 - `canvas`: [`Canvas`](../canvas/Canvas.md) — 绘制目标。
 - `projection`: [`Projection`](../core/Projection.md) — 数据坐标到像素坐标的投影。
-- `theme`: `Theme` — 默认色标来源。
+- `theme`: `Theme` — 默认色图来源。
 
 ### legend
 
@@ -235,7 +239,7 @@ public override func legend(theme: Theme): Array<LegendEntry>
 
 **参数**
 
-- `theme`: `Theme` — 默认色标来源。
+- `theme`: `Theme` — 默认色图来源。
 
 **返回值** `Array<`[`LegendEntry`](LegendEntry.md)`>` — 至多一个条目。
 
@@ -251,7 +255,7 @@ public override func hitTest(px: Float32, py: Float32, projection: Projection, t
 
 - `px`, `py`: `Float32` — 光标的像素坐标。
 - `projection`: `Projection` — 数据坐标到像素坐标的投影。
-- `theme`: `Theme` — 读数颜色取自该单元格在色标上的颜色。
+- `theme`: `Theme` — 读数颜色取自该单元格对应的色图颜色。
 
 **返回值** `?`[`HitResult`](HitResult.md) — 命中单元格的读数信息，或 `None`。
 
@@ -259,7 +263,7 @@ public override func hitTest(px: Float32, py: Float32, projection: Projection, t
 
 ### map
 
-色标；`None` 跟随主题的 `theme.colormap`。默认 `None`。
+色图；为 `None` 时使用主题的 `theme.colormap`。默认为 `None`。
 
 ```cangjie
 public var map: ?Colormap = None
@@ -267,7 +271,7 @@ public var map: ?Colormap = None
 
 ### valueRange
 
-映射到色标两端的值域；`None` 时自动适配有限数据。默认 `None`。
+映射到色图两端的值域；为 `None` 时自动使用有限数据范围。默认为 `None`。
 
 ```cangjie
 public var valueRange: ?Bounds = None
@@ -286,7 +290,7 @@ public var originTop: Bool = false
 单元格之间的像素间隙。默认 `0.5`——发丝级间隙即可读出网格感，而无需真画网格线。
 
 ```cangjie
-public var cellGap: Float32 = 0.5
+public mut prop cellGap: Float32
 ```
 
 ### cornerRadius
@@ -294,7 +298,7 @@ public var cellGap: Float32 = 0.5
 每个单元格的圆角，单位逻辑像素。默认 `0.0`（直角）。
 
 ```cangjie
-public var cornerRadius: Float32 = 0.0
+public mut prop cornerRadius: Float32
 ```
 
 ### showValues
@@ -302,7 +306,7 @@ public var cornerRadius: Float32 = 0.0
 在每个单元格中央打印其数值，颜色自动取与格色对比的颜色。默认 `false`；宽于单元格的文本省略不画。
 
 ```cangjie
-public var showValues: Bool = false
+public mut prop showValues: Bool
 ```
 
 ### valueDecimals
@@ -310,7 +314,7 @@ public var showValues: Bool = false
 `showValues` 的小数位数；`None` 时用紧凑格式。默认 `None`。
 
 ```cangjie
-public var valueDecimals: ?Int64 = None
+public mut prop valueDecimals: ?Int64
 ```
 
 ### xRange

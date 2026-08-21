@@ -1,47 +1,105 @@
-# PlotMore 应用示例
+# PlotMore 独立示例
 
-28 个可运行示例，覆盖库中的每一种图表类型与全部交互组件。
+`examples/` 包含 29 个可独立构建、运行和阅读的仓颉可执行项目。每个目录都有自己的
+`cjpm.toml`、`README.md` 和 `src/`，只依赖仓库根目录的 PlotMore；示例之间没有源码依赖，
+因此可以直接复制关注的项目作为新应用起点。
 
-## 运行
+## 运行单个示例
 
-```shell
-cjpm run                            # 列出全部示例
-cjpm run --run-args="bubble"        # 查看气泡图示例
+从仓库根目录进入目标项目：
+
+```powershell
+cd examples/line
+cjpm run
 ```
 
-每个窗口都带完整工具栏、悬停读数与光标状态条，因此任意示例都可以直接缩放、平移、保存。
+常规绘图示例默认启用标准工具栏、悬停读数和光标状态，可以缩放、平移、切换主题与保存图片。
+[`interactive`](interactive/README.md) 项目则手工装配这些组件，用于展示扩展方式。
 
-## 画廊
+## 按主题选择
 
-| | | |
+### 趋势、区间与离散信号
+
+| 项目 | 演示重点 | 预览 |
 |---|---|---|
-| **line** · 折线：标记、虚线、渐变填充<br>![line](gallery/line.png) | **line-styles** · 全部线型、标记与平滑<br>![line-styles](gallery/line-styles.png) | **scatter** · 散点 + 最小二乘趋势线<br>![scatter](gallery/scatter.png) |
-| **bubble** · 气泡图：尺寸/颜色双映射<br>![bubble](gallery/bubble.png) | **bar** · 竖直柱状图，带数值标签<br>![bar](gallery/bar.png) | **bar-grouped** · 分组柱状图<br>![bar-grouped](gallery/bar-grouped.png) |
-| **bar-stacked** · 堆叠柱状图，含负值<br>![bar-stacked](gallery/bar-stacked.png) | **bar-horizontal** · 水平柱状图<br>![bar-horizontal](gallery/bar-horizontal.png) | **area** · 面积图，向基线渐变淡出<br>![area](gallery/area.png) |
-| **area-stacked** · 堆叠面积图<br>![area-stacked](gallery/area-stacked.png) | **band** · 均值曲线 + 置信区间带<br>![band](gallery/band.png) | **histogram** · 直方图 + 核密度叠加<br>![histogram](gallery/histogram.png) |
-| **boxplot** · 箱线图对比分布<br>![boxplot](gallery/boxplot.png) | **violin** · 小提琴图（含双峰样本）<br>![violin](gallery/violin.png) | **errorbar** · 非对称误差棒<br>![errorbar](gallery/errorbar.png) |
-| **step** · 阶梯图与火柴杆图<br>![step](gallery/step.png) | **pie** · 饼图<br>![pie](gallery/pie.png) | **donut** · 环形图，中心显示总量<br>![donut](gallery/donut.png) |
-| **heatmap** · 热力图 + 颜色条<br>![heatmap](gallery/heatmap.png) | **matrix** · 带数值的相关系数矩阵<br>![matrix](gallery/matrix.png) | **contour** · 等高线（marching squares）<br>![contour](gallery/contour.png) |
-| **radar** · 雷达图<br>![radar](gallery/radar.png) | **log** · 对数轴，跨六个数量级<br>![log](gallery/log.png) | **annotations** · 参考线、区间带与标注<br>![annotations](gallery/annotations.png) |
-| **subplots** · 2x2 面板网格<br>![subplots](gallery/subplots.png) | **mixed** · 多种图表共用一个面板<br>![mixed](gallery/mixed.png) | **themes** · 内置调色板对比<br>![themes](gallery/themes.png) |
-| **dashboard** · 深色主题综合报表页<br>![dashboard](gallery/dashboard.png) | | |
+| [line](line/README.md) | 折线、虚线和渐变面积填充 | [PNG](gallery/line.png) |
+| [line-styles](line-styles/README.md) | 全部线型、标记和曲线平滑 | [PNG](gallery/line-styles.png) |
+| [step](step/README.md) | 阶梯信号与火柴杆离散序列 | [PNG](gallery/step.png) |
+| [area](area/README.md) | 单系列渐变面积图 | [PNG](gallery/area.png) |
+| [area-stacked](area-stacked/README.md) | 随时间变化的组成与总量 | [PNG](gallery/area-stacked.png) |
+| [band](band/README.md) | 均值曲线与置信区间带 | [PNG](gallery/band.png) |
 
-## 源码结构
+### 比较、关系与误差
 
-| 文件 | 内容 |
-|---|---|
-| `registry.cj` | 示例注册表：每个示例是一个 `() -> Figure` |
-| `data.cj` | 共享的确定性样本数据生成器（全部带固定种子） |
-| `line.cj`、`scatter.cj`、`bar.cj`、`area.cj` | 基础图表 |
-| `distribution.cj` | 直方图、箱线图、小提琴图 |
-| `pie.cj` | 饼图、环形图、雷达图 |
-| `field.cj` | 热力图、矩阵、等高线 |
-| `composite.cj` | 对数轴、标注、子图、混合、主题、综合报表 |
-| `interactive.cj` | 手工装配交互组件，含自定义按钮 |
-| `main.cj` | 命令行入口 |
+| 项目 | 演示重点 | 预览 |
+|---|---|---|
+| [scatter](scatter/README.md) | 散点与最小二乘趋势线 | [PNG](gallery/scatter.png) |
+| [bubble](bubble/README.md) | 标记面积和颜色的多维编码 | [PNG](gallery/bubble.png) |
+| [bar](bar/README.md) | 带数值标签的基础柱状图 | [PNG](gallery/bar.png) |
+| [bar-grouped](bar-grouped/README.md) | 分类内并排比较多个系列 | [PNG](gallery/bar-grouped.png) |
+| [bar-stacked](bar-stacked/README.md) | 含负值的正负独立堆叠 | [PNG](gallery/bar-stacked.png) |
+| [bar-horizontal](bar-horizontal/README.md) | 适合长分类名称的水平条形 | [PNG](gallery/bar-horizontal.png) |
+| [errorbar](errorbar/README.md) | x/y 方向的非对称误差 | [PNG](gallery/errorbar.png) |
 
-每个示例都是纯 `() -> Figure`。这正是画廊既能在窗口中*展示*、又能从同一份定义*导出*文件的原因，
-也是读者应当照抄的形态：构建图表从不需要窗口。
+### 分布
 
-数据生成器全部使用固定种子。每次运行画面都不同的示例，作为视觉参考毫无价值——而画廊恰恰是读者
-拿所见与代码所写相互对照的地方。
+| 项目 | 演示重点 | 预览 |
+|---|---|---|
+| [histogram](histogram/README.md) | 密度直方图与核密度曲线 | [PNG](gallery/histogram.png) |
+| [boxplot](boxplot/README.md) | 四分位数、须、均值和离群点 | [PNG](gallery/boxplot.png) |
+| [violin](violin/README.md) | 分布密度与双峰结构 | [PNG](gallery/violin.png) |
+
+### 构成、场与多指标
+
+| 项目 | 演示重点 | 预览 |
+|---|---|---|
+| [pie](pie/README.md) | 少量分类的整体构成 | [PNG](gallery/pie.png) |
+| [donut](donut/README.md) | 环孔总量与外置图例 | [PNG](gallery/donut.png) |
+| [radar](radar/README.md) | 统一量程下的多指标轮廓 | [PNG](gallery/radar.png) |
+| [heatmap](heatmap/README.md) | 二维标量场与连续颜色条 | [PNG](gallery/heatmap.png) |
+| [matrix](matrix/README.md) | 带数值的发散色图相关矩阵 | [PNG](gallery/matrix.png) |
+| [contour](contour/README.md) | 热力背景与等高线叠加 | [PNG](gallery/contour.png) |
+
+### 组合、样式与交互
+
+| 项目 | 演示重点 | 预览 |
+|---|---|---|
+| [log](log/README.md) | 跨六个数量级的对数轴 | [PNG](gallery/log.png) |
+| [annotations](annotations/README.md) | 参考线、区间带与锚定文字 | [PNG](gallery/annotations.png) |
+| [subplots](subplots/README.md) | 2×2 多面板 Figure | [PNG](gallery/subplots.png) |
+| [mixed](mixed/README.md) | 柱形、区间和趋势线共用面板 | [PNG](gallery/mixed.png) |
+| [themes](themes/README.md) | 内置主题与调色板对比 | [PNG](gallery/themes.png) |
+| [dashboard](dashboard/README.md) | 深色综合服务报表 | [PNG](gallery/dashboard.png) |
+| [interactive](interactive/README.md) | 手工装配工具栏与交互模式 | — |
+
+## 批量构建
+
+`examples/cjpm.toml` 是只负责批量验收的 workspace；它不会改变任何成员项目独立运行的能力。
+
+```powershell
+cd examples
+cjpm build
+cjpm test
+```
+
+如果只修改一个案例，优先在其目录运行 `cjpm build` 和 `cjpm run`；提交前再从
+`examples/` 执行 workspace 构建，防止其他案例随主库 API 演进而失效。
+
+## 目录约定
+
+```text
+examples/
+├── cjpm.toml             # 29 个成员的批量构建 workspace
+├── README.md             # 本索引
+├── gallery/              # 已审核的画廊预览图
+└── <example>/
+    ├── cjpm.toml         # 独立 executable 项目
+    ├── README.md         # 案例目标、核心 API 和运行方法
+    └── src/
+        ├── main.cj       # 窗口入口与完整构图逻辑
+        ├── main_test.cj  # 无窗口执行构图并核对面板布局
+        └── data.cj       # 仅在需要时存在；最小确定性数据辅助
+```
+
+每个项目只保留自身需要的辅助函数，不依赖隐藏的共享 examples 包。涉及随机样本的案例使用固定种子，
+使重复运行、截图比较和问题复现保持稳定。

@@ -57,8 +57,17 @@ public struct EventResponse {
  * it before the figure sees them, so chrome sits above the data in both senses.
  */
 public abstract class Component {
+    private var visibleValue: Bool = true
+
     /** Whether the component is drawn and receives events. */
-    public var visible: Bool = true
+    public mut prop visible: Bool {
+        get() {
+            visibleValue
+        }
+        set(value) {
+            visibleValue = value
+        }
+    }
 
     // Where the component last drew. Events arrive in window coordinates and have to be tested
     // against the docked rectangle, which only layout knows.
@@ -76,8 +85,7 @@ public abstract class Component {
     }
 
     /** Handles an event. The default ignores everything. */
-    public open func handle(event: UiEvent): EventResponse {
-        let _ = event
+    public open func handle(_: UiEvent): EventResponse {
         EventResponse.ignored()
     }
 

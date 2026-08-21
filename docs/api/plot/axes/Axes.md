@@ -22,7 +22,7 @@ public class Axes <: Panel
 
 1. **视图** —— `setView` 写入的缩放/平移覆盖区间，存在即用；
 2. **固定范围** —— `setXLimits` / `setYLimits` 固定的区间；
-3. **自动适配** —— 把所有可见系列的 [`Series.dataBounds`](../series/Series.md#databounds) 取并集，经 [`Bounds.nonDegenerate`](../core/Bounds.md#nondegenerate) 展开退化区间，再向外扩一次：`niceRange` 开启时用 [`Scale.niceBounds`](../core/Scale.md#nicebounds) 取整到整刻度，否则用 [`Scale.padBounds`](../core/Scale.md#padbounds) 追加 `headroom` 比例的呼吸空间——两者只取其一，绝不叠加。任一可见系列的 [`Series.fillsExtent`](../series/Series.md#fillsextent) 为 `true`（热力图、等高线这类铺满矩形的系列）时完全跳过外扩；没有任何可绘数据时退回标度当前的定义域，而不是杜撰一个 0..1。
+3. **自动适配**：合并所有可见系列的 [`Series.dataBounds`](../series/Series.md#databounds)，再通过 [`Bounds.nonDegenerate`](../core/Bounds.md#nondegenerate) 展开退化区间。`niceRange` 开启时使用 [`Scale.niceBounds`](../core/Scale.md#nicebounds) 对齐整刻度，否则使用 [`Scale.padBounds`](../core/Scale.md#padbounds) 增加 `headroom` 比例的留白。任一可见系列的 [`Series.fillsExtent`](../series/Series.md#fillsextent) 返回 `true` 时跳过留白；没有可绘数据时使用标度当前定义域。
 
 `resetView` 只丢弃视图这一层：用户缩放后复位，落回作者设定的固定范围或自动适配的结果，而不是数据碰巧的形状。`hasView` 报告视图是否生效；`effectiveXBounds` / `effectiveYBounds` 给出解析结果。
 
@@ -90,8 +90,8 @@ main(): Unit {
 | [`draw(canvas, rect, theme)`](#draw) | 把整个面板渲染进 `rect`：背景、网格、系列、标注、轴脊、刻度、文字、颜色条与图例。 |
 | [`hitTest(px, py, theme)`](#hittest) | 在全部可见系列中寻找离 `(px, py)` 最近的数据点，供工具提示使用。 |
 | [`legendEntries(theme)`](#legendentries) | 每个带标签系列贡献的图例条目，按系列添加顺序串联。 |
-| [`legendHiddenFlags(theme)`](#legendhiddenflags) | 与 `legendEntries` 逐项对齐的隐藏标记：条目背后的系列当前不可见时为 `true`。 |
-| [`toggleLegendEntry(index, theme)`](#togglelegendentry) | 翻转图例条目 `index` 背后那个系列的可见性，返回是否确有变化。 |
+| [`legendHiddenFlags(theme)`](#legendhiddenflags) | 返回与 `legendEntries` 对齐的隐藏标记；对应系列不可见时为 `true`。 |
+| [`toggleLegendEntry(index, theme)`](#togglelegendentry) | 切换图例条目 `index` 对应系列的可见性，并报告状态是否改变。 |
 
 **字段**
 
@@ -153,7 +153,7 @@ public func annotate(annotation: Annotation): Annotation
 
 ### setColorBar
 
-挂载颜色条并让绘图区变窄为其腾位，返回该颜色条。当某个系列把数值编码为颜色（热力图、等高线）时需要它——否则面板上没有任何东西说明颜色的含义。见 [ColorBar](ColorBar.md)。
+设置颜色条并为其预留绘图空间，再返回同一对象。热图、等高线或按值着色的散点应使用颜色条说明颜色含义。见 [ColorBar](ColorBar.md)。
 
 ```cangjie
 public func setColorBar(colorBar: ColorBar): ColorBar
@@ -394,7 +394,7 @@ public func legendEntries(theme: Theme): Array<LegendEntry>
 
 ### legendHiddenFlags
 
-与 `legendEntries` 逐项对齐的隐藏标记：条目背后的系列当前不可见时为 `true`。
+返回与 `legendEntries` 逐项对齐的隐藏标记；对应系列不可见时为 `true`。
 
 ```cangjie
 public func legendHiddenFlags(theme: Theme): Array<Bool>
@@ -408,7 +408,7 @@ public func legendHiddenFlags(theme: Theme): Array<Bool>
 
 ### toggleLegendEntry
 
-翻转图例条目 `index` 背后那个系列的可见性，返回是否确有变化。下标数的是图例条目而非系列——无标签系列不占下标；返回值让调用者决定是否需要重绘。
+切换图例条目 `index` 对应系列的可见性，并报告状态是否改变。`index` 按图例条目计数，无标签系列不占用下标。调用方可根据返回值决定是否重绘。
 
 ```cangjie
 public func toggleLegendEntry(index: Int64, theme: Theme): Bool
@@ -521,7 +521,7 @@ public var headroom: Float64 = AUTOSCALE_HEADROOM
 
 ### niceRange
 
-自动适配范围是否向外取整到整刻度，使轴恰好终止在带标签的刻度上；默认关。开启后 `headroom` 被忽略——取整本身已把范围推到下一个整步长，再叠加呼吸空间会外扩两次，把 0..10 的数据晾在 -2..12 的轴中间。
+控制自动范围是否向外对齐到完整刻度，默认为 `false`。开启后忽略 `headroom`，避免对齐刻度后再次增加留白。
 
 ```cangjie
 public var niceRange: Bool = false

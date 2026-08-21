@@ -60,7 +60,7 @@ main(): Unit {
 |---|---|
 | [`position`](#position) | 图例的摆放位置；`Hidden` 完全跳过绘制。 |
 | [`horizontal`](#horizontal) | 让条目横向排成一行而非纵向一列；位置为 `OutsideBottom` 时强制开启。 |
-| [`showBackground`](#showbackground) | 是否绘制悬浮图例背后的圆角半透明底板。 |
+| [`showBackground`](#showbackground) | 是否绘制悬浮图例的圆角半透明背景。 |
 | [`showBorder`](#showborder) | 是否沿底板绘制一圈细边框。 |
 
 ## 构造函数
@@ -162,7 +162,7 @@ public var horizontal: Bool = false
 
 ### showBackground
 
-是否绘制悬浮图例背后的圆角半透明底板。
+是否绘制悬浮图例的圆角半透明背景。
 
 ```cangjie
 public var showBackground: Bool = true

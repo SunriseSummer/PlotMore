@@ -33,6 +33,17 @@ const BIT_DEPTH_EIGHT: Int64 = 8
 
 /** IHDR is always these 13 bytes: width, height, depth, colour type, compression, filter, interlace. */
 const IHDR_DATA_SIZE: Int64 = 13
+const IHDR_WIDTH_OFFSET: Int64 = 0
+const IHDR_HEIGHT_OFFSET: Int64 = 4
+const IHDR_DEPTH_OFFSET: Int64 = 8
+const IHDR_COLOUR_TYPE_OFFSET: Int64 = 9
+const IHDR_COMPRESSION_OFFSET: Int64 = 10
+const IHDR_FILTER_OFFSET: Int64 = 11
+const IHDR_INTERLACE_OFFSET: Int64 = 12
+const PNG_SIGNED_BYTE_MIDPOINT: Int64 = 128
+const PNG_BYTE_RANGE: Int64 = 256
+const PNG_BYTE_MASK: UInt32 = 0xFF
+const PNG_BITS_PER_BYTE: UInt32 = 8
 
 /**
  * A minimal PNG encoder: 8-bit RGBA, no interlacing, one IDAT.
@@ -64,13 +75,13 @@ public class Png {
 
     private static func buildHeaderData(image: ImageBuffer): Array<UInt8> {
         let data = Array<UInt8>(IHDR_DATA_SIZE, repeat: 0)
-        writeUInt32Be(data, 0, UInt32(image.width()))
-        writeUInt32Be(data, 4, UInt32(image.height()))
-        data[8] = UInt8(BIT_DEPTH_EIGHT)
-        data[9] = UInt8(COLOUR_TYPE_RGBA)
-        data[10] = 0 // Compression method 0 (zlib/deflate) is the only one PNG defines.
-        data[11] = 0 // Filter method 0 (per-scanline adaptive) is the only one PNG defines.
-        data[12] = 0 // Interlace method 0: none.
+        writeUInt32Be(data, IHDR_WIDTH_OFFSET, UInt32(image.width()))
+        writeUInt32Be(data, IHDR_HEIGHT_OFFSET, UInt32(image.height()))
+        data[IHDR_DEPTH_OFFSET] = UInt8(BIT_DEPTH_EIGHT)
+        data[IHDR_COLOUR_TYPE_OFFSET] = UInt8(COLOUR_TYPE_RGBA)
+        data[IHDR_COMPRESSION_OFFSET] = 0 // Compression method 0 (zlib/deflate) is the only one PNG defines.
+        data[IHDR_FILTER_OFFSET] = 0 // Filter method 0 (per-scanline adaptive) is the only one PNG defines.
+        data[IHDR_INTERLACE_OFFSET] = 0 // Interlace method 0: none.
         data
     }
 
@@ -104,10 +115,11 @@ func filterScanlines(image: ImageBuffer): Array<UInt8> {
     for (y in 0..height) {
         let rowStart = y * stride
         let hasPrior = y > 0
+        let context = FilterContext(src, rowStart, stride, hasPrior)
         var bestKind = FILTER_NONE
         var bestCost = -1
         for (kind in 0..FILTER_COUNT) {
-            let cost = filterRowCost(kind, src, rowStart, stride, hasPrior)
+            let cost = filterRowCost(kind, context)
             if (bestCost < 0 || cost < bestCost) {
                 bestCost = cost
                 bestKind = kind
@@ -116,30 +128,30 @@ func filterScanlines(image: ImageBuffer): Array<UInt8> {
         let outStart = y * (stride + 1)
         out[outStart] = UInt8(bestKind)
         for (i in 0..stride) {
-            out[outStart + 1 + i] = UInt8(filteredByte(bestKind, src, rowStart, i, stride, hasPrior))
+            out[outStart + 1 + i] = UInt8(filteredByte(bestKind, context, i))
         }
     }
     out
 }
 
 /** Cost of filtering a row with `kind` under the spec's minimum-sum-of-absolute-differences rule. */
-func filterRowCost(kind: Int64, src: Array<UInt8>, rowStart: Int64, stride: Int64, hasPrior: Bool): Int64 {
+func filterRowCost(kind: Int64, context: FilterContext): Int64 {
     var sum = 0
-    for (i in 0..stride) {
-        let value = filteredByte(kind, src, rowStart, i, stride, hasPrior)
+    for (i in 0..context.stride) {
+        let value = filteredByte(kind, context, i)
         // The heuristic reads each filtered byte as a signed char, so 0xC8 weighs 56 rather than 200.
-        sum += if (value < 128) {
+        sum += if (value < PNG_SIGNED_BYTE_MIDPOINT) {
             value
         } else {
-            256 - value
+            PNG_BYTE_RANGE - value
         }
     }
     sum
 }
 
 /** One filtered byte, reduced mod 256 as the PNG spec requires of every filter. */
-func filteredByte(kind: Int64, src: Array<UInt8>, rowStart: Int64, i: Int64, stride: Int64, hasPrior: Bool): Int64 {
-    (Int64(src[rowStart + i]) - filterPredictor(kind, src, rowStart, i, stride, hasPrior)) & 0xFF
+func filteredByte(kind: Int64, context: FilterContext, i: Int64): Int64 {
+    (Int64(context.src[context.rowStart + i]) - filterPredictor(kind, context, i)) & Int64(PNG_BYTE_MASK)
 }
 
 /**
@@ -148,18 +160,18 @@ func filteredByte(kind: Int64, src: Array<UInt8>, rowStart: Int64, i: Int64, str
  * Predictors read the *original* bytes of the row above, not its filtered form, and bytes off the top
  * or left edge of the image are defined to be zero.
  */
-func filterPredictor(kind: Int64, src: Array<UInt8>, rowStart: Int64, i: Int64, stride: Int64, hasPrior: Bool): Int64 {
+func filterPredictor(kind: Int64, context: FilterContext, i: Int64): Int64 {
     if (kind == FILTER_NONE) {
         return 0
     }
     // `a` is the byte one whole pixel back in this row, `b` the byte above, `c` the byte above-left.
     let a = if (i >= BYTES_PER_PIXEL) {
-        Int64(src[rowStart + i - BYTES_PER_PIXEL])
+        Int64(context.src[context.rowStart + i - BYTES_PER_PIXEL])
     } else {
         0
     }
-    let b = if (hasPrior) {
-        Int64(src[rowStart - stride + i])
+    let b = if (context.hasPrior) {
+        Int64(context.src[context.rowStart - context.stride + i])
     } else {
         0
     }
@@ -172,12 +184,26 @@ func filterPredictor(kind: Int64, src: Array<UInt8>, rowStart: Int64, i: Int64, 
     if (kind == FILTER_AVERAGE) {
         return (a + b) / 2
     }
-    let c = if (i >= BYTES_PER_PIXEL && hasPrior) {
-        Int64(src[rowStart - stride + i - BYTES_PER_PIXEL])
+    let c = if (i >= BYTES_PER_PIXEL && context.hasPrior) {
+        Int64(context.src[context.rowStart - context.stride + i - BYTES_PER_PIXEL])
     } else {
         0
     }
     paethPredictor(a, b, c)
+}
+
+struct FilterContext {
+    let src: Array<UInt8>
+    let rowStart: Int64
+    let stride: Int64
+    let hasPrior: Bool
+
+    init(src: Array<UInt8>, rowStart: Int64, stride: Int64, hasPrior: Bool) {
+        this.src = src
+        this.rowStart = rowStart
+        this.stride = stride
+        this.hasPrior = hasPrior
+    }
 }
 
 /**
@@ -201,16 +227,16 @@ func paethPredictor(a: Int64, b: Int64, c: Int64): Int64 {
 
 /** Stores `value` big-endian at `offset`; PNG is big-endian throughout, unlike BMP. */
 func writeUInt32Be(dest: Array<UInt8>, offset: Int64, value: UInt32): Unit {
-    dest[offset] = UInt8((value >> 24) & 0xFF)
-    dest[offset + 1] = UInt8((value >> 16) & 0xFF)
-    dest[offset + 2] = UInt8((value >> 8) & 0xFF)
-    dest[offset + 3] = UInt8(value & 0xFF)
+    dest[offset] = UInt8((value >> (PNG_BITS_PER_BYTE * 3)) & PNG_BYTE_MASK)
+    dest[offset + 1] = UInt8((value >> (PNG_BITS_PER_BYTE * 2)) & PNG_BYTE_MASK)
+    dest[offset + 2] = UInt8((value >> PNG_BITS_PER_BYTE) & PNG_BYTE_MASK)
+    dest[offset + 3] = UInt8(value & PNG_BYTE_MASK)
 }
 
 /** Appends `value` big-endian. */
 func appendUInt32Be(out: ArrayList<UInt8>, value: UInt32): Unit {
-    out.add(UInt8((value >> 24) & 0xFF))
-    out.add(UInt8((value >> 16) & 0xFF))
-    out.add(UInt8((value >> 8) & 0xFF))
-    out.add(UInt8(value & 0xFF))
+    out.add(UInt8((value >> (PNG_BITS_PER_BYTE * 3)) & PNG_BYTE_MASK))
+    out.add(UInt8((value >> (PNG_BITS_PER_BYTE * 2)) & PNG_BYTE_MASK))
+    out.add(UInt8((value >> PNG_BITS_PER_BYTE) & PNG_BYTE_MASK))
+    out.add(UInt8(value & PNG_BYTE_MASK))
 }

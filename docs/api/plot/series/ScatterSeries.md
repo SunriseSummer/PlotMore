@@ -4,13 +4,17 @@
 
 `plot.series` 中的 public class
 
-位于 `(x, y)` 的散点，可再把额外维度映射到标记大小与颜色。普通散点用单一颜色与单一大小；`sizeBy` 把第三个变量映射到标记面积（即气泡图），`colorBy` 把第四个变量映射到[色标](../core/Colormap.md)，一块面板最多同时承载四个维度。
+绘制位于 `(x, y)` 的散点，并可将额外变量映射为标记大小和颜色。`sizeBy` 将第三个变量映射为标记面积，`colorBy` 将第四个变量映射到[色图](../core/Colormap.md)。
 
 ## 声明
 
 ```cangjie
 public class ScatterSeries <: Series
 ```
+
+## 配置校验
+
+`size` 为 `Some` 时必须有限且为正；违反约束立即抛出 [`PlotException`](../core/PlotException.md)。`marker` 与 `showEdge` 由可写属性封装但不附加数值校验。
 
 ## 继承
 
@@ -58,9 +62,9 @@ main(): Unit {
 | [`xValues()`](#xvalues) | 返回构造时传入的 x 坐标数组。 |
 | [`yValues()`](#yvalues) | 返回构造时传入的 y 坐标数组。 |
 | [`sizeBy(...)`](#sizeby) | 按 `values` 为每个标记确定大小，把数据范围映射到 `minSize..maxSize`。 |
-| [`colorBy(...)`](#colorby) | 按 `values` 经色标 `map` 为每个标记着色。 |
+| [`colorBy(...)`](#colorby) | 按 `values` 从色图 `map` 取色。 |
 | [`colorValueBounds()`](#colorvaluebounds) | 返回颜色映射覆盖的取值区间，供颜色条使用；未调用 `colorBy` 时为 `None`。 |
-| [`colormap()`](#colormap) | 返回正在使用的色标；未调用 `colorBy` 时为 `None`。 |
+| [`colormap()`](#colormap) | 返回正在使用的色图；未调用 `colorBy` 时为 `None`。 |
 | [`dataBounds()`](#databounds) | 返回有限数据点的 x、y 区间；没有有限点时为 `None`。 |
 | [`draw(...)`](#draw) | 逐点绘制标记，按 `sizeBy`、`colorBy` 的映射逐点解析大小与颜色。 |
 | [`legend(...)`](#legend) | 返回一个以本系列标记与颜色绘制的图例条目。 |
@@ -136,7 +140,7 @@ public func sizeBy(values: Array<Float64>, minSize!: Float32 = 3.0, maxSize!: Fl
 
 ### colorBy
 
-按 `values` 经色标 `map` 为每个标记着色。`domain` 固定颜色映射的取值范围；`None` 时自动适配为 `values` 的覆盖区间。
+按 `values` 从色图 `map` 取色。`domain` 固定颜色映射的取值范围；为 `None` 时自动使用 `values` 的覆盖区间。
 
 ```cangjie
 public func colorBy(values: Array<Float64>, map: Colormap, domain!: ?Bounds = None): Unit
@@ -145,7 +149,7 @@ public func colorBy(values: Array<Float64>, map: Colormap, domain!: ?Bounds = No
 **参数**
 
 - `values`: `Array<Float64>` — 每点一个的映射值，须与点数等长。
-- `map`: `Colormap` — 采样颜色的色标。
+- `map`: `Colormap` — 用于取色的色图。
 - `domain!`: `?Bounds` — 颜色映射的取值区间；默认 `None`，即取 `values` 的实际范围。
 
 **异常**
@@ -164,13 +168,13 @@ public func colorValueBounds(): ?Bounds
 
 ### colormap
 
-返回正在使用的色标；未调用 `colorBy` 时为 `None`。
+返回正在使用的色图；未调用 `colorBy` 时为 `None`。
 
 ```cangjie
 public func colormap(): ?Colormap
 ```
 
-**返回值** `?Colormap` — `colorBy` 设定的色标，或 `None`。
+**返回值** `?Colormap` — `colorBy` 设置的色图，或 `None`。
 
 ### dataBounds
 
@@ -234,7 +238,7 @@ public override func hitTest(px: Float32, py: Float32, projection: Projection, t
 每个数据点处绘制的符号。取值见 [MarkerStyle](../canvas/MarkerStyle.md)。
 
 ```cangjie
-public var marker: MarkerStyle = MarkerStyle.Circle
+public mut prop marker: MarkerStyle
 ```
 
 ### size
@@ -242,7 +246,7 @@ public var marker: MarkerStyle = MarkerStyle.Circle
 标记半径（逻辑像素）；`None` 跟随 `theme.markerSize`，`sizeBy` 生效时被逐点覆盖。
 
 ```cangjie
-public var size: ?Float32 = None
+public mut prop size: ?Float32
 ```
 
 ### showEdge
@@ -250,7 +254,7 @@ public var size: ?Float32 = None
 在每个标记外描一圈细边，让重叠的点仍可分辨。描边只加在填充型符号上——描边型符号没有可以围出的内部。
 
 ```cangjie
-public var showEdge: Bool = true
+public mut prop showEdge: Bool
 ```
 
 ## 另请参阅

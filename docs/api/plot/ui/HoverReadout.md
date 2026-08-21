@@ -4,7 +4,7 @@
 
 `plot.ui` 中的 public class
 
-悬停检查器：穿过光标的十字光标、最近数据点上的高亮环，以及标注其数值的数值标签。吸附到最近的数据点而非报告光标原始位置正是它的价值——样本明明在 (4, 1) 时，读出「3.97, 1.02」只是噪声。[hitRadius](#hitradius) 限定吸附距离，空白区域里数值标签随之消失，而不是指向远处的点。
+悬停读数组件，可绘制十字光标、高亮最近的数据点并显示其数值。[hitRadius](#hitradius) 限制吸附距离；光标附近没有数据点时，不显示高亮和数值标签。
 
 ## 声明
 
@@ -87,7 +87,7 @@ public func handle(event: UiEvent, axes: Axes): Bool
 - `event`: `UiEvent` — 窗口事件；只有 `MouseMove` 有效，其余一律返回 `false`。
 - `axes`: [`Axes`](../axes/Axes.md) — 提供数据区判定。
 
-**返回值** `Bool` — 光标当前位于数据区内、或刚从数据区移出时为 `true`（两种情况画面都变了）。
+**返回值** `Bool` — 光标位于数据区内，或刚从数据区移出且需要重绘时为 `true`。
 
 ### clear
 
@@ -99,7 +99,7 @@ public func clear(): Unit
 
 ### draw
 
-在 `axes` 的数据区上绘制十字光标、命中高亮与数值标签。光标尚未在数据区内移动过时什么都不画；命中点距光标超出 [hitRadius](#hitradius) 时只画十字光标，高亮与数值标签消失。数值标签避开命中点摆放，并始终收在数据区内——被裁掉的标签恰恰盖着最有趣的数据。
+在 `axes` 的数据区内绘制十字光标、高亮和数值标签。光标尚未进入数据区时不绘制内容；最近数据点超出 [hitRadius](#hitradius) 时只绘制十字光标。数值标签会避开命中点，并限制在数据区内。
 
 ```cangjie
 public func draw(canvas: Canvas, axes: Axes, theme: Theme): Unit

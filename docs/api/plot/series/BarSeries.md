@@ -12,6 +12,10 @@
 public class BarSeries <: Series
 ```
 
+## 配置校验
+
+`bandFraction` 必须是有限的 `0..1` 值，`cornerRadius` 必须有限且非负；违反约束立即抛出 [`PlotException`](../core/PlotException.md)。
+
 ## 继承
 
 - 父类型：[Series](Series.md)
@@ -19,7 +23,7 @@ public class BarSeries <: Series
 ## 说明
 
 - 条形从 `baseline` 向条形值生长，负值向反方向生长；值为非有限的条形不绘制、不参与自动适配，也不响应命中测试。
-- 圆角只加在条形的生长端：堆叠时整列读作一根带单个圆头的柱子，而不是一摞独立的胶囊。条形比自身圆角还短时不做圆角——这避免了微小值被画成一个圆点。
+- 圆角只应用于条形的生长端，使堆叠后的整列保持单一外轮廓。条形长度小于圆角半径时不应用圆角，避免较小的值显示为圆点。
 
 ## 示例
 
@@ -183,7 +187,7 @@ public override func hitTest(px: Float32, py: Float32, projection: Projection, t
 
 ### barRect
 
-条形 `index` 在投影下的像素矩形。分组槽位与堆叠起点都已计入——绘制与命中测试使用的正是同一几何。
+返回条形 `index` 投影后的像素矩形，结果已包含分组槽位和堆叠起点。绘制与命中测试使用同一矩形。
 
 ```cangjie
 public func barRect(index: Int64, projection: Projection): Rect
@@ -211,7 +215,7 @@ public var orientation: BarOrientation = BarOrientation.Vertical
 条形占类别带的比例，`0..1`；余下部分是间隙。默认 `0.7`；分组时各槽位平分这一比例。
 
 ```cangjie
-public var bandFraction: Float64 = 0.7
+public mut prop bandFraction: Float64
 ```
 
 ### cornerRadius
@@ -219,7 +223,7 @@ public var bandFraction: Float64 = 0.7
 条形生长端的圆角半径，单位逻辑像素。默认 `3.0`；实际圆角不超过条形短边的一半，退化到 0.5 像素以下时画直角矩形。
 
 ```cangjie
-public var cornerRadius: Float32 = 3.0
+public mut prop cornerRadius: Float32
 ```
 
 ### baseline

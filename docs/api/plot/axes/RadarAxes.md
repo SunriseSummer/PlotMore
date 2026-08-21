@@ -12,6 +12,10 @@
 public class RadarAxes <: Panel
 ```
 
+## 配置校验
+
+`valueRange` 设为具体值时必须有限、非负且跨度为正；`rings` 必须为正。违反约束立即抛出 [`PlotException`](../core/PlotException.md)，不会等到绘制时修正。
+
 ## 继承
 
 - 父类：[Panel](Panel.md) —— 由其继承 `title` 字段与 `frame()`、`containsPixel()`。
@@ -187,18 +191,18 @@ public func toggleTrace(index: Int64): Bool
 
 ### valueRange
 
-径向量程；`None` 时从零自动适配到最大值。实际生效的量程由 [`resolvedRange`](#resolvedrange) 给出。
+径向量程；`None` 时从零自动适配到最大值。具体值必须有限、非负且跨度为正；实际生效的量程由 [`resolvedRange`](#resolvedrange) 给出。
 
 ```cangjie
-public var valueRange: ?Bounds = None
+public mut prop valueRange: ?Bounds
 ```
 
 ### rings
 
-标记径向标度的同心环数量。小于 1 时按 1 环绘制。
+标记径向标度的同心环数量，必须为正；赋入非正值时抛出 `PlotException`。
 
 ```cangjie
-public var rings: Int64 = 4
+public mut prop rings: Int64
 ```
 
 ### showGrid

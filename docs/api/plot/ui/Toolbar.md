@@ -4,7 +4,7 @@
 
 `plot.ui` 中的 public class
 
-停靠在图形上方的一行浮动图标按钮。完全可选：构造后经 [PlotWindow.addComponent](../PlotWindow.md#addcomponent) 挂到窗口，或调用 [PlotWindow.addStandardToolbar](../PlotWindow.md#addstandardtoolbar) 直接获得常用按钮组。按钮由调用方添加，定制工具栏只是 `add(ToolButton(...))` 的事，无须子类化。
+由一组图标按钮组成的浮动工具栏。可通过 [PlotWindow.addComponent](../PlotWindow.md#addcomponent) 添加自定义工具栏，或调用 [PlotWindow.addStandardToolbar](../PlotWindow.md#addstandardtoolbar) 添加标准按钮组。使用 `add(ToolButton(...))` 即可增加按钮，无需派生子类。
 
 ## 声明
 
@@ -144,7 +144,7 @@ public func measure(canvas: Canvas, theme: Theme): Size
 
 ### draw
 
-在停靠矩形里绘制底板、按钮与工具提示。底板受 [showBackground](#showbackground) 控制（浅色主题另加柔和投影，深色主题省略，黑晕在暗底上读作污渍而非悬浮）；工具提示在工具栏停靠于上边缘时出现在栏下方、停靠于下边缘时出现在栏上方，避免超出窗口。
+在停靠矩形内绘制背景、按钮和工具提示。背景由 [showBackground](#showbackground) 控制；浅色主题使用柔和阴影，深色主题不绘制阴影。工具栏停靠在上边缘时，提示显示在下方；停靠在下边缘时，提示显示在上方，以避免超出窗口。
 
 ```cangjie
 public func draw(canvas: Canvas, rect: Rect, theme: Theme): Unit

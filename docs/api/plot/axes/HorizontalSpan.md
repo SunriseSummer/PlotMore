@@ -18,7 +18,7 @@ public class HorizontalSpan <: Annotation
 
 ## 说明
 
-条带在全部系列之后绘制并被裁剪到面板内。填充色统一按 `opacity` 淡化，默认近乎透明——叠在数据之上却读作背景。与 [VerticalSpan](VerticalSpan.md) 不同，它没有说明文字字段。
+条带在全部系列之后绘制，并裁剪到面板内。填充色按照 `opacity` 设置透明度，默认以低不透明度显示为背景区域。与 [VerticalSpan](VerticalSpan.md) 不同，本类型不提供文字标签字段。
 
 ## 示例
 

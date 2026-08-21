@@ -3,7 +3,13 @@ package plot.series
 import std.collection.ArrayList
 import std.math.{ceil, exp, floor, log, pow, sqrt}
 import std.sort.sort
-import plot.core.{Bounds, PlotException, isFinite}
+import plot.core.{Bounds, PlotException, clampUnitF64, isFinite}
+
+const LOWER_QUARTILE: Float64 = 0.25
+const MEDIAN_QUANTILE: Float64 = 0.5
+const UPPER_QUARTILE: Float64 = 0.75
+const MAX_SUGGESTED_BINS: Int64 = 200
+const PI: Float64 = 3.141592653589793
 
 /** The five-number summary plus outliers that a box plot draws. */
 public struct BoxStats {
@@ -86,7 +92,7 @@ public class Stats {
         if (sorted.size == 1) {
             return sorted[0]
         }
-        let clamped = clampUnitF(p)
+        let clamped = clampUnitF64(p)
         let position = clamped * Float64(sorted.size - 1)
         let lower = Int64(floor(position))
         let upper = Int64(ceil(position))
@@ -153,9 +159,9 @@ public class Stats {
         if (sorted.size == 0) {
             throw PlotException("Cannot summarise an empty sample.")
         }
-        let q1 = quantile(sorted, 0.25)
-        let median = quantile(sorted, 0.5)
-        let q3 = quantile(sorted, 0.75)
+        let q1 = quantile(sorted, LOWER_QUARTILE)
+        let median = quantile(sorted, MEDIAN_QUANTILE)
+        let q3 = quantile(sorted, UPPER_QUARTILE)
         let fence = (q3 - q1) * whiskerRange
         let lowFence = q1 - fence
         let highFence = q3 + fence
@@ -191,6 +197,7 @@ public class Stats {
      *
      * Values on a boundary fall in the upper bin, except at the very top edge where they fall in
      * the last bin — otherwise the maximum sample would land in a bin that does not exist.
+     * Throws `PlotException` when `count` is not positive.
      */
     public static func histogram(values: Array<Float64>, range: Bounds, count: Int64): Array<Int64> {
         if (count < 1) {
@@ -229,7 +236,7 @@ public class Stats {
         if (sorted.size < 2) {
             return 1
         }
-        let iqr = quantile(sorted, 0.75) - quantile(sorted, 0.25)
+        let iqr = quantile(sorted, UPPER_QUARTILE) - quantile(sorted, LOWER_QUARTILE)
         let span = sorted[sorted.size - 1] - sorted[0]
         if (span <= 0.0) {
             return 1
@@ -246,8 +253,8 @@ public class Stats {
         if (count < 1) {
             count = 1
         }
-        if (count > 200) {
-            count = 200
+        if (count > MAX_SUGGESTED_BINS) {
+            count = MAX_SUGGESTED_BINS
         }
         count
     }
@@ -281,7 +288,7 @@ public class Stats {
         if (h <= 0.0) {
             return samples
         }
-        let scale = 1.0 / (Float64(sorted.size) * h * sqrt(2.0 * 3.141592653589793))
+        let scale = 1.0 / (Float64(sorted.size) * h * sqrt(2.0 * PI))
         for (i in 0..count) {
             let x = if (count == 1) {
                 range.center()
@@ -291,7 +298,7 @@ public class Stats {
             var total = 0.0
             for (value in sorted) {
                 let z = (x - value) / h
-                total += exp(-0.5 * z * z)
+                total += exp(-MEDIAN_QUANTILE * z * z)
             }
             samples[i] = total * scale
         }
@@ -307,7 +314,7 @@ public class Stats {
             case Some(value) => value
             case None => 0.0
         }
-        let iqr = quantile(sorted, 0.75) - quantile(sorted, 0.25)
+        let iqr = quantile(sorted, UPPER_QUARTILE) - quantile(sorted, LOWER_QUARTILE)
         var measure = spread
         if (iqr > 0.0) {
             let scaled = iqr / 1.34
@@ -356,24 +363,14 @@ public class Stats {
     }
 }
 
-func clampUnitF(value: Float64): Float64 {
-    if (value < 0.0) {
-        0.0
-    } else if (value > 1.0) {
-        1.0
-    } else {
-        value
-    }
-}
-
 // Saturates rather than trapping: `suggestBinCount` clamps to 200 anyway, so anything at or above
 // that — including a ratio too large for Int64, or a non-finite one — is already the same answer.
 func clampBinCount(estimate: Float64): Int64 {
     if (estimate.isNaN()) {
         return 1
     }
-    if (estimate >= 200.0) {
-        return 200
+    if (estimate >= Float64(MAX_SUGGESTED_BINS)) {
+        return MAX_SUGGESTED_BINS
     }
     if (estimate < 1.0) {
         return 1
